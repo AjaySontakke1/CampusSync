@@ -1,15 +1,20 @@
 package com.campussync.service;
 
 import com.campussync.dto.request.ExaminationFormRequestDTO;
+import com.campussync.dto.request.ExaminationFormReviewDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
+import com.campussync.dto.response.ExaminationFormReviewResponseDTO;
 import com.campussync.entity.ExaminationForm;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.Student;
+import com.campussync.entity.User;
 import com.campussync.enums.ExaminationFormStatus;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.ExaminationFormRepository;
+import com.campussync.repository.ExaminationSessionRepository;
 import com.campussync.repository.StudentRepository;
+import com.campussync.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -26,6 +31,8 @@ public class ExaminationFormService {
     private final StudentRepository studentRepository;
     private final ExaminationSessionService sessionService;
     private final ExamEligibilityService eligibilityService;
+    private final ExaminationSessionRepository sessionRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public ExaminationFormResponseDTO submitForm(
@@ -91,6 +98,90 @@ public class ExaminationFormService {
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExaminationFormReviewResponseDTO> getFormsBySession(
+            Long sessionId,
+            ExaminationFormStatus status) {
+
+        ExaminationSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Examination session not found"));
+
+        List<ExaminationForm> forms = (status != null)
+                ? formRepository.findByExaminationSessionAndStatusOrderBySubmittedAtAsc(session, status)
+                : formRepository.findByExaminationSessionOrderBySubmittedAtAsc(session);
+
+        return forms.stream()
+                .map(this::mapToReviewResponse)
+                .toList();
+    }
+
+    @Transactional
+    public ExaminationFormReviewResponseDTO reviewForm(
+            Long formId,
+            ExaminationFormReviewDTO request,
+            String staffEmail) {
+
+        ExaminationForm form = formRepository.findById(formId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Examination form not found"));
+
+        if (form.getStatus() != ExaminationFormStatus.SUBMITTED) {
+            throw new IllegalStateException("Only SUBMITTED forms can be reviewed");
+        }
+
+        User reviewer = userRepository.findByEmail(staffEmail)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Reviewer user not found"));
+
+        String decision = request.getDecision().trim().toUpperCase();
+
+        if ("APPROVE".equals(decision)) {
+            form.setStatus(ExaminationFormStatus.APPROVED);
+        } else if ("REJECT".equals(decision)) {
+            form.setStatus(ExaminationFormStatus.REJECTED);
+        } else {
+            throw new IllegalArgumentException("Decision must be APPROVE or REJECT");
+        }
+
+        form.setReviewedBy(reviewer);
+        form.setReviewedAt(LocalDateTime.now());
+        form.setReviewRemarks(request.getRemarks());
+
+        formRepository.save(form);
+
+        return mapToReviewResponse(form);
+    }
+
+    private ExaminationFormReviewResponseDTO mapToReviewResponse(
+            ExaminationForm form) {
+
+        ExaminationSession session = form.getExaminationSession();
+        Student student = form.getStudent();
+
+        String studentName = (student != null && student.getUser() != null)
+                ? (student.getUser().getFirstName() + " " + student.getUser().getLastName()).trim()
+                : null;
+
+        String reviewerEmail = (form.getReviewedBy() != null)
+                ? form.getReviewedBy().getEmail()
+                : null;
+
+        return ExaminationFormReviewResponseDTO.builder()
+                .examinationFormId(form.getExaminationFormId())
+                .examinationSessionId(session != null ? session.getExaminationSessionId() : null)
+                .examinationName(session != null ? session.getExaminationName() : null)
+                .studentId(student != null ? student.getStudentId() : null)
+                .studentName(studentName)
+                .rollNumber(student != null ? student.getRollNumber() : null)
+                .submittedAt(form.getSubmittedAt())
+                .status(form.getStatus())
+                .reviewedBy(reviewerEmail)
+                .reviewedAt(form.getReviewedAt())
+                .reviewRemarks(form.getReviewRemarks())
+                .build();
     }
 
     private ExaminationFormResponseDTO mapToResponse(

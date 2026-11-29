@@ -49,4 +49,14 @@ public class ExaminationForm {
     @Builder.Default
     private ExaminationFormStatus status =
             ExaminationFormStatus.SUBMITTED;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by")
+    private User reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
+
+    @Column(name = "review_remarks", length = 500)
+    private String reviewRemarks;
 }
