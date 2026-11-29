@@ -1,0 +1,495 @@
+package com.campussync.service;
+
+import com.campussync.entity.Permission;
+import com.campussync.entity.RolePermission;
+import com.campussync.entity.SystemRole;
+import com.campussync.repository.PermissionRepository;
+import com.campussync.repository.RolePermissionRepository;
+import com.campussync.repository.SystemRoleRepository;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class AuthorizationSeedService {
+
+    private final SystemRoleRepository roleRepository;
+    private final PermissionRepository permissionRepository;
+    private final RolePermissionRepository rolePermissionRepository;
+
+    private record PermissionDefinition(
+            String code,
+            String name,
+            String module,
+            String description
+    ) {}
+
+    private record RoleDefinition(
+            String code,
+            String name,
+            String description
+    ) {}
+
+    @Transactional
+    public void seedAuthorizationData() {
+
+        // Step 1: Create missing permissions
+        Map<String, Permission> permissions = seedPermissions();
+
+        // Step 2: Create missing roles
+        Map<String, SystemRole> newRoles = seedRoles();
+
+        // Step 3: Assign default permissions
+        // only to roles created during this startup
+        seedRolePermissions(newRoles, permissions);
+
+    }
+
+    private Map<String, Permission> seedPermissions() {
+
+        Map<String, Permission> permissions = new HashMap<>();
+
+        for (PermissionDefinition definition : permissionDefinitions()) {
+
+            Permission permission = permissionRepository
+                    .findByPermissionCode(definition.code())
+                    .orElseGet(() -> permissionRepository.save(
+                            Permission.builder()
+                                    .permissionCode(definition.code())
+                                    .permissionName(definition.name())
+                                    .module(definition.module())
+                                    .description(definition.description())
+                                    .active(true)
+                                    .build()
+                    ));
+
+            permissions.put(definition.code(), permission);
+        }
+
+        return permissions;
+    }
+
+    private Map<String, SystemRole> seedRoles() {
+
+        Map<String, SystemRole> newRoles = new LinkedHashMap<>();
+
+        for (RoleDefinition definition : roleDefinitions()) {
+
+            if (roleRepository.existsByRoleCode(definition.code())) {
+                continue;
+            }
+
+            SystemRole role = SystemRole.builder()
+                    .roleCode(definition.code())
+                    .roleName(definition.name())
+                    .description(definition.description())
+                    .active(true)
+                    .build();
+
+            SystemRole savedRole = roleRepository.save(role);
+
+            newRoles.put(definition.code(), savedRole);
+        }
+
+        return newRoles;
+    }
+
+    private void seedRolePermissions(
+            Map<String, SystemRole> newRoles,
+            Map<String, Permission> permissions) {
+
+        Map<String, List<String>> rolePermissionMap =
+                defaultRolePermissions();
+
+        for (Map.Entry<String, SystemRole> entry : newRoles.entrySet()) {
+
+            String roleCode = entry.getKey();
+            SystemRole role = entry.getValue();
+
+            List<String> permissionCodes;
+
+            if ("SUPER_ADMIN".equals(roleCode)) {
+                permissionCodes = new ArrayList<>(permissions.keySet());
+            } else {
+                permissionCodes = rolePermissionMap.getOrDefault(
+                        roleCode,
+                        List.of()
+                );
+            }
+
+            for (String permissionCode : permissionCodes) {
+
+                Permission permission = permissions.get(permissionCode);
+
+                if (permission == null) {
+                    throw new IllegalStateException(
+                            "Permission not found: " + permissionCode
+                    );
+                }
+
+                if (!rolePermissionRepository
+                        .existsByRoleAndPermission(role, permission)) {
+
+                    RolePermission rolePermission =
+                            RolePermission.builder()
+                                    .role(role)
+                                    .permission(permission)
+                                    .build();
+
+                    rolePermissionRepository.save(rolePermission);
+                }
+            }
+        }
+    }
+
+    private List<RoleDefinition> roleDefinitions() {
+
+        return List.of(
+                new RoleDefinition("SUPER_ADMIN",
+                        "Super Administrator",
+                        "Controls the complete CampusSync system"),
+
+                new RoleDefinition("PRINCIPAL",
+                        "Principal",
+                        "College-wide supervision and approvals"),
+
+                new RoleDefinition("OFFICE_ADMIN",
+                        "Office Administrator",
+                        "General college office operations"),
+
+                new RoleDefinition("ACCOUNTS_OFFICER",
+                        "Accounts Officer",
+                        "Manages college fees and financial operations"),
+
+                new RoleDefinition("ACCOUNTS_STAFF",
+                        "Accounts Staff",
+                        "Handles routine accounts operations"),
+
+                new RoleDefinition("EXAM_OFFICER",
+                        "Examination Officer",
+                        "Manages examination operations"),
+
+                new RoleDefinition("EXAM_STAFF",
+                        "Examination Staff",
+                        "Handles examination processing"),
+
+                new RoleDefinition("DEPARTMENT_ADMIN",
+                        "Department Administrator",
+                        "Manages department-level operations"),
+
+                new RoleDefinition("HOD",
+                        "Head of Department",
+                        "Manages department academic activities"),
+
+                new RoleDefinition("CLASS_COORDINATOR",
+                        "Class Coordinator",
+                        "Coordinates class-level activities"),
+
+                new RoleDefinition("TEACHER",
+                        "Teacher",
+                        "Handles teaching and academic activities"),
+
+                new RoleDefinition("STUDENT",
+                        "Student",
+                        "Accesses own academic information"),
+
+                new RoleDefinition("PARENT",
+                        "Parent",
+                        "Accesses linked children's information")
+        );
+    }
+
+    private List<PermissionDefinition> permissionDefinitions() {
+
+        return List.of(
+                // User management
+                new PermissionDefinition("USER_CREATE", "Create User",
+                        "USER", "Create staff user accounts"),
+                new PermissionDefinition("USER_VIEW", "View Users",
+                        "USER", "View user records"),
+                new PermissionDefinition("USER_UPDATE", "Update User",
+                        "USER", "Update user information"),
+                new PermissionDefinition("USER_DEACTIVATE", "Deactivate User",
+                        "USER", "Deactivate user accounts"),
+
+                // Role and permission management
+                new PermissionDefinition("ROLE_CREATE", "Create Role",
+                        "AUTHORIZATION", "Create custom roles"),
+                new PermissionDefinition("ROLE_VIEW", "View Roles",
+                        "AUTHORIZATION", "View available roles"),
+                new PermissionDefinition("ROLE_UPDATE", "Update Role",
+                        "AUTHORIZATION", "Update role details"),
+                new PermissionDefinition("ROLE_ASSIGN", "Assign Role",
+                        "AUTHORIZATION", "Assign roles to users"),
+                new PermissionDefinition("PERMISSION_ASSIGN",
+                        "Assign Permission", "AUTHORIZATION",
+                        "Assign permissions to roles"),
+
+                // Student management
+                new PermissionDefinition("STUDENT_CREATE", "Create Student",
+                        "STUDENT", "Create student records"),
+                new PermissionDefinition("STUDENT_VIEW", "View Students",
+                        "STUDENT", "View student records"),
+                new PermissionDefinition("STUDENT_UPDATE", "Update Student",
+                        "STUDENT", "Update student records"),
+
+                // Teacher management
+                new PermissionDefinition("TEACHER_CREATE", "Create Teacher",
+                        "TEACHER", "Create teacher records"),
+                new PermissionDefinition("TEACHER_VIEW", "View Teachers",
+                        "TEACHER", "View teacher records"),
+                new PermissionDefinition("TEACHER_UPDATE", "Update Teacher",
+                        "TEACHER", "Update teacher records"),
+
+                // Department and course
+                new PermissionDefinition("DEPARTMENT_CREATE",
+                        "Create Department", "DEPARTMENT",
+                        "Create departments"),
+                new PermissionDefinition("DEPARTMENT_VIEW",
+                        "View Departments", "DEPARTMENT",
+                        "View departments"),
+                new PermissionDefinition("DEPARTMENT_UPDATE",
+                        "Update Department", "DEPARTMENT",
+                        "Update departments"),
+                new PermissionDefinition("COURSE_CREATE", "Create Course",
+                        "COURSE", "Create courses"),
+                new PermissionDefinition("COURSE_VIEW", "View Courses",
+                        "COURSE", "View courses"),
+                new PermissionDefinition("COURSE_UPDATE", "Update Course",
+                        "COURSE", "Update courses"),
+
+                // Attendance
+                new PermissionDefinition("ATTENDANCE_MARK", "Mark Attendance",
+                        "ATTENDANCE", "Mark student attendance"),
+                new PermissionDefinition("ATTENDANCE_VIEW", "View Attendance",
+                        "ATTENDANCE", "View attendance records"),
+
+                // Accounts and fees
+                new PermissionDefinition("FEE_STRUCTURE_CREATE",
+                        "Create Fee Structure", "ACCOUNTS",
+                        "Create fee structures"),
+                new PermissionDefinition("FEE_STRUCTURE_UPDATE",
+                        "Update Fee Structure", "ACCOUNTS",
+                        "Update fee structures"),
+                new PermissionDefinition("FEE_STRUCTURE_VIEW",
+                        "View Fee Structure", "ACCOUNTS",
+                        "View fee structures"),
+                new PermissionDefinition("FEE_VIEW", "View Fee Records",
+                        "ACCOUNTS", "View student fee records"),
+                new PermissionDefinition("PAYMENT_VIEW", "View Payments",
+                        "ACCOUNTS", "View payment transactions"),
+                new PermissionDefinition("FEE_CONCESSION_APPROVE",
+                        "Approve Fee Concession", "ACCOUNTS",
+                        "Approve fee concessions"),
+                new PermissionDefinition("FEE_REPORT_VIEW", "View Fee Reports",
+                        "ACCOUNTS", "View financial reports"),
+
+                // Examination
+                new PermissionDefinition("EXAM_SESSION_MANAGE",
+                        "Manage Exam Sessions", "EXAMINATION",
+                        "Create and manage examination sessions"),
+                new PermissionDefinition("EXAM_FORM_VIEW",
+                        "View Exam Forms", "EXAMINATION",
+                        "View examination forms"),
+                new PermissionDefinition("EXAM_FORM_REVIEW",
+                        "Review Exam Forms", "EXAMINATION",
+                        "Approve or reject examination forms"),
+
+                // Notices
+                new PermissionDefinition("NOTICE_CREATE", "Create Notice",
+                        "NOTICE", "Create college notices"),
+                new PermissionDefinition("NOTICE_PUBLISH", "Publish Notice",
+                        "NOTICE", "Publish college notices"),
+                new PermissionDefinition("NOTICE_VIEW", "View Notices",
+                        "NOTICE", "View notices"),
+
+                // Teaching
+                new PermissionDefinition("ASSIGNMENT_CREATE",
+                        "Create Assignment", "ACADEMIC",
+                        "Create student assignments"),
+                new PermissionDefinition("ASSIGNMENT_VIEW",
+                        "View Assignments", "ACADEMIC",
+                        "View assignments"),
+                new PermissionDefinition("LECTURE_NOTE_CREATE",
+                        "Create Lecture Notes", "ACADEMIC",
+                        "Upload lecture notes"),
+                new PermissionDefinition("LECTURE_NOTE_VIEW",
+                        "View Lecture Notes", "ACADEMIC",
+                        "View lecture notes"),
+
+                // Student self-service
+                new PermissionDefinition("STUDENT_PROFILE_VIEW_OWN",
+                        "View Own Profile", "STUDENT",
+                        "View own student profile"),
+                new PermissionDefinition("ATTENDANCE_VIEW_OWN",
+                        "View Own Attendance", "STUDENT",
+                        "View own attendance"),
+                new PermissionDefinition("FEE_VIEW_OWN",
+                        "View Own Fees", "STUDENT",
+                        "View own fee records"),
+                new PermissionDefinition("ASSIGNMENT_VIEW_OWN",
+                        "View Own Assignments", "STUDENT",
+                        "View assigned work"),
+                new PermissionDefinition("EXAM_FORM_SUBMIT",
+                        "Submit Exam Form", "STUDENT",
+                        "Submit own examination form"),
+                new PermissionDefinition("PAYMENT_INITIATE",
+                        "Initiate Online Payment", "ACCOUNTS",
+                        "Initiate an online fee payment"),
+
+                // Parent self-service
+                new PermissionDefinition("CHILD_PROFILE_VIEW",
+                        "View Child Profile", "PARENT",
+                        "View linked child's profile"),
+                new PermissionDefinition("CHILD_ATTENDANCE_VIEW",
+                        "View Child Attendance", "PARENT",
+                        "View linked child's attendance"),
+                new PermissionDefinition("CHILD_FEE_VIEW",
+                        "View Child Fees", "PARENT",
+                        "View linked child's fee records"),
+                new PermissionDefinition("CHILD_NOTICE_VIEW",
+                        "View Child Notices", "PARENT",
+                        "View notices for linked child"),
+                new PermissionDefinition("CHILD_PAYMENT_INITIATE",
+                        "Initiate Child Fee Payment", "ACCOUNTS",
+                        "Initiate online payment for linked child")
+        );
+    }
+
+    private Map<String, List<String>> defaultRolePermissions() {
+
+        Map<String, List<String>> mappings = new HashMap<>();
+
+        mappings.put("PRINCIPAL", List.of(
+                "USER_VIEW",
+                "STUDENT_VIEW",
+                "TEACHER_VIEW",
+                "DEPARTMENT_VIEW",
+                "COURSE_VIEW",
+                "ATTENDANCE_VIEW",
+                "FEE_REPORT_VIEW",
+                "EXAM_FORM_VIEW",
+                "EXAM_FORM_REVIEW",
+                "NOTICE_VIEW",
+                "NOTICE_PUBLISH"
+        ));
+
+        mappings.put("OFFICE_ADMIN", List.of(
+                "USER_CREATE",
+                "USER_VIEW",
+                "USER_UPDATE",
+                "STUDENT_CREATE",
+                "STUDENT_VIEW",
+                "STUDENT_UPDATE",
+                "TEACHER_CREATE",
+                "TEACHER_VIEW",
+                "TEACHER_UPDATE",
+                "DEPARTMENT_CREATE",
+                "DEPARTMENT_VIEW",
+                "DEPARTMENT_UPDATE",
+                "COURSE_CREATE",
+                "COURSE_VIEW",
+                "COURSE_UPDATE",
+                "NOTICE_CREATE",
+                "NOTICE_VIEW"
+        ));
+
+        mappings.put("ACCOUNTS_OFFICER", List.of(
+                "FEE_STRUCTURE_CREATE",
+                "FEE_STRUCTURE_UPDATE",
+                "FEE_STRUCTURE_VIEW",
+                "FEE_VIEW",
+                "PAYMENT_VIEW",
+                "FEE_CONCESSION_APPROVE",
+                "FEE_REPORT_VIEW"
+        ));
+
+        mappings.put("ACCOUNTS_STAFF", List.of(
+                "FEE_STRUCTURE_VIEW",
+                "FEE_VIEW",
+                "PAYMENT_VIEW",
+                "FEE_REPORT_VIEW"
+        ));
+
+        mappings.put("EXAM_OFFICER", List.of(
+                "EXAM_SESSION_MANAGE",
+                "EXAM_FORM_VIEW",
+                "EXAM_FORM_REVIEW"
+        ));
+
+        mappings.put("EXAM_STAFF", List.of(
+                "EXAM_FORM_VIEW"
+        ));
+
+        mappings.put("DEPARTMENT_ADMIN", List.of(
+                "STUDENT_VIEW",
+                "STUDENT_UPDATE",
+                "TEACHER_VIEW",
+                "DEPARTMENT_VIEW",
+                "COURSE_VIEW",
+                "COURSE_UPDATE",
+                "ATTENDANCE_VIEW",
+                "NOTICE_CREATE",
+                "NOTICE_VIEW"
+        ));
+
+        mappings.put("HOD", List.of(
+                "STUDENT_VIEW",
+                "TEACHER_VIEW",
+                "COURSE_VIEW",
+                "ATTENDANCE_VIEW",
+                "ASSIGNMENT_VIEW",
+                "LECTURE_NOTE_VIEW",
+                "NOTICE_CREATE",
+                "NOTICE_PUBLISH",
+                "NOTICE_VIEW"
+        ));
+
+        mappings.put("CLASS_COORDINATOR", List.of(
+                "STUDENT_VIEW",
+                "ATTENDANCE_VIEW",
+                "ASSIGNMENT_VIEW",
+                "LECTURE_NOTE_VIEW",
+                "NOTICE_VIEW"
+        ));
+
+        mappings.put("TEACHER", List.of(
+                "STUDENT_VIEW",
+                "ATTENDANCE_MARK",
+                "ATTENDANCE_VIEW",
+                "ASSIGNMENT_CREATE",
+                "ASSIGNMENT_VIEW",
+                "LECTURE_NOTE_CREATE",
+                "LECTURE_NOTE_VIEW"
+        ));
+
+        mappings.put("STUDENT", List.of(
+                "STUDENT_PROFILE_VIEW_OWN",
+                "ATTENDANCE_VIEW_OWN",
+                "FEE_VIEW_OWN",
+                "ASSIGNMENT_VIEW_OWN",
+                "EXAM_FORM_SUBMIT",
+                "PAYMENT_INITIATE",
+                "NOTICE_VIEW"
+        ));
+
+        mappings.put("PARENT", List.of(
+                "CHILD_PROFILE_VIEW",
+                "CHILD_ATTENDANCE_VIEW",
+                "CHILD_FEE_VIEW",
+                "CHILD_NOTICE_VIEW",
+                "CHILD_PAYMENT_INITIATE"
+        ));
+
+        return mappings;
+    }
+}
