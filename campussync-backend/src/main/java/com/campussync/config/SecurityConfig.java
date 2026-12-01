@@ -1,6 +1,7 @@
 package com.campussync.config;
 
 import com.campussync.repository.UserRepository;
+import com.campussync.service.AuthorizationService;
 import com.campussync.service.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,10 +26,14 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtService jwtService,
-            UserRepository userRepository) throws Exception {
+            UserRepository userRepository,
+            AuthorizationService authorizationService) throws Exception {
 
         JwtAuthenticationFilter jwtFilter =
-                new JwtAuthenticationFilter(jwtService, userRepository);
+                new JwtAuthenticationFilter(
+                        jwtService,
+                        userRepository,
+                        authorizationService);
 
         http
             .csrf(csrf -> csrf.disable())
