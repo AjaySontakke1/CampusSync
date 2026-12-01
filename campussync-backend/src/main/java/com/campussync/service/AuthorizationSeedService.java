@@ -508,6 +508,7 @@ public class AuthorizationSeedService {
 
         Map<String, List<String>> mappings = new HashMap<>();
 
+        // PRINCIPAL
         mappings.put("PRINCIPAL", List.of(
                 "USER_VIEW",
                 "STUDENT_VIEW",
@@ -518,10 +519,14 @@ public class AuthorizationSeedService {
                 "FEE_REPORT_VIEW",
                 "EXAM_FORM_VIEW",
                 "EXAM_FORM_REVIEW",
+                "EXAM_SESSION_VIEW",
                 "NOTICE_VIEW",
-                "NOTICE_PUBLISH"
+                "NOTICE_PUBLISH",
+                "SEMESTER_OFFERING_VIEW",
+                "ENROLLMENT_VIEW"
         ));
 
+        // OFFICE ADMIN
         mappings.put("OFFICE_ADMIN", List.of(
                 "USER_CREATE",
                 "USER_VIEW",
@@ -535,23 +540,49 @@ public class AuthorizationSeedService {
                 "DEPARTMENT_CREATE",
                 "DEPARTMENT_VIEW",
                 "DEPARTMENT_UPDATE",
+                "DEPARTMENT_STATUS_MANAGE",
                 "COURSE_CREATE",
                 "COURSE_VIEW",
                 "COURSE_UPDATE",
+                "COURSE_STATUS_MANAGE",
+                "SEMESTER_OFFERING_VIEW",
+                "SEMESTER_OFFERING_CREATE",
+                "SEMESTER_OFFERING_UPDATE",
+                "SEMESTER_OFFERING_MANAGE",
+                "SEMESTER_SUBJECT_VIEW",
+                "SEMESTER_SUBJECT_ASSIGN",
+                "SEMESTER_SUBJECT_DEACTIVATE",
+                "TEACHER_ASSIGNMENT_VIEW",
+                "TEACHER_ASSIGNMENT_CREATE",
+                "TEACHER_ASSIGNMENT_UPDATE",
+                "TEACHER_ASSIGNMENT_DEACTIVATE",
+                "PARENT_VIEW",
+                "PARENT_CREATE",
+                "PARENT_UPDATE",
+                "PARENT_STUDENT_LINK",
+                "ENROLLMENT_VIEW",
+                "ENROLLMENT_CREATE",
+                "ENROLLMENT_UPDATE",
+                "ENROLLMENT_DEACTIVATE",
                 "NOTICE_CREATE",
                 "NOTICE_VIEW"
         ));
 
+        // ACCOUNTS OFFICER
         mappings.put("ACCOUNTS_OFFICER", List.of(
                 "FEE_STRUCTURE_CREATE",
                 "FEE_STRUCTURE_UPDATE",
                 "FEE_STRUCTURE_VIEW",
+                "FEE_STRUCTURE_DEACTIVATE",
+                "FEE_STRUCTURE_ASSIGN",
                 "FEE_VIEW",
                 "PAYMENT_VIEW",
+                "FEE_CONCESSION_VIEW",
                 "FEE_CONCESSION_APPROVE",
                 "FEE_REPORT_VIEW"
         ));
 
+        // ACCOUNTS STAFF
         mappings.put("ACCOUNTS_STAFF", List.of(
                 "FEE_STRUCTURE_VIEW",
                 "FEE_VIEW",
@@ -559,16 +590,21 @@ public class AuthorizationSeedService {
                 "FEE_REPORT_VIEW"
         ));
 
+        // EXAM OFFICER
         mappings.put("EXAM_OFFICER", List.of(
                 "EXAM_SESSION_MANAGE",
+                "EXAM_SESSION_VIEW",
                 "EXAM_FORM_VIEW",
                 "EXAM_FORM_REVIEW"
         ));
 
+        // EXAM STAFF
         mappings.put("EXAM_STAFF", List.of(
+                "EXAM_SESSION_VIEW",
                 "EXAM_FORM_VIEW"
         ));
 
+        // DEPARTMENT ADMIN
         mappings.put("DEPARTMENT_ADMIN", List.of(
                 "STUDENT_VIEW",
                 "STUDENT_UPDATE",
@@ -577,54 +613,90 @@ public class AuthorizationSeedService {
                 "COURSE_VIEW",
                 "COURSE_UPDATE",
                 "ATTENDANCE_VIEW",
+                "ATTENDANCE_MARK",
+                "ASSIGNMENT_VIEW",
+                "LECTURE_NOTE_VIEW",
                 "NOTICE_CREATE",
-                "NOTICE_VIEW"
+                "NOTICE_VIEW",
+                "SEMESTER_OFFERING_VIEW",
+                "SEMESTER_SUBJECT_VIEW",
+                "TEACHER_ASSIGNMENT_VIEW",
+                "ENROLLMENT_VIEW"
         ));
 
+        // HOD
         mappings.put("HOD", List.of(
                 "STUDENT_VIEW",
                 "TEACHER_VIEW",
                 "COURSE_VIEW",
                 "ATTENDANCE_VIEW",
+                "ATTENDANCE_MARK",
+                "ASSIGNMENT_CREATE",
                 "ASSIGNMENT_VIEW",
+                "LECTURE_NOTE_CREATE",
                 "LECTURE_NOTE_VIEW",
                 "NOTICE_CREATE",
                 "NOTICE_PUBLISH",
-                "NOTICE_VIEW"
+                "NOTICE_VIEW",
+                "SEMESTER_OFFERING_VIEW",
+                "SEMESTER_SUBJECT_VIEW",
+                "TEACHER_ASSIGNMENT_VIEW",
+                "ENROLLMENT_VIEW"
         ));
 
+        // CLASS COORDINATOR
         mappings.put("CLASS_COORDINATOR", List.of(
                 "STUDENT_VIEW",
                 "ATTENDANCE_VIEW",
+                "ATTENDANCE_MARK",
                 "ASSIGNMENT_VIEW",
                 "LECTURE_NOTE_VIEW",
-                "NOTICE_VIEW"
+                "NOTICE_VIEW",
+                "ENROLLMENT_VIEW"
         ));
 
+        // TEACHER
         mappings.put("TEACHER", List.of(
                 "STUDENT_VIEW",
                 "ATTENDANCE_MARK",
                 "ATTENDANCE_VIEW",
+                "ATTENDANCE_UPDATE",
                 "ASSIGNMENT_CREATE",
                 "ASSIGNMENT_VIEW",
                 "LECTURE_NOTE_CREATE",
                 "LECTURE_NOTE_VIEW"
         ));
 
+        // STUDENT
         mappings.put("STUDENT", List.of(
                 "STUDENT_PROFILE_VIEW_OWN",
                 "ATTENDANCE_VIEW_OWN",
                 "FEE_VIEW_OWN",
+                "FEE_CONCESSION_REQUEST",
                 "ASSIGNMENT_VIEW_OWN",
+                "EXAM_RESULT_VIEW_OWN",
+                "EXAM_ELIGIBILITY_VIEW_OWN",
+                "EXAM_SESSION_VIEW",
                 "EXAM_FORM_SUBMIT",
+                "EXAM_FORM_VIEW_OWN",
                 "PAYMENT_INITIATE",
+                "LECTURE_NOTE_VIEW",
+                "TIMETABLE_VIEW_OWN",
+                "LEAVE_REQUEST_VIEW_OWN",
+                "ACADEMIC_YEAR_VIEW",
                 "NOTICE_VIEW"
         ));
 
+        // PARENT
         mappings.put("PARENT", List.of(
                 "CHILD_PROFILE_VIEW",
                 "CHILD_ATTENDANCE_VIEW",
                 "CHILD_FEE_VIEW",
+                "CHILD_EXAM_RESULT_VIEW",
+                "CHILD_ASSIGNMENT_VIEW",
+                "CHILD_LECTURE_NOTE_VIEW",
+                "CHILD_TIMETABLE_VIEW",
+                "CHILD_LEAVE_REQUEST_VIEW",
                 "CHILD_NOTICE_VIEW",
                 "CHILD_PAYMENT_INITIATE"
         ));
