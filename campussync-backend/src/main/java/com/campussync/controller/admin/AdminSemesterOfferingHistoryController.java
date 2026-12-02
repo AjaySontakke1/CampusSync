@@ -9,6 +9,7 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,6 +22,7 @@ public class AdminSemesterOfferingHistoryController {
     private final SemesterOfferingRepository offeringRepository;
     private final SemesterOfferingStatusHistoryService historyService;
 
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_VIEW')")
     @GetMapping("/{offeringId}/history")
     public ResponseEntity<List<SemesterOfferingStatusHistoryResponse>>
     getOfferingHistory(@PathVariable Long offeringId) {
