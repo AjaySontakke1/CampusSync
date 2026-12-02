@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +25,7 @@ public class AdminDepartmentController {
     private final DepartmentService departmentService;
 
     // 1. Create Department
+    @PreAuthorize("hasAuthority('DEPARTMENT_CREATE')")
     @PostMapping
     public ResponseEntity<DepartmentResponse> createDepartment(
             @Valid @RequestBody DepartmentRequest request) {
@@ -35,6 +37,7 @@ public class AdminDepartmentController {
     }
 
     // 2. Combined Search, Filter and Pagination
+    @PreAuthorize("hasAuthority('DEPARTMENT_VIEW')")
     @GetMapping
     public ResponseEntity<Page<DepartmentResponse>> searchDepartments(
             @RequestParam(required = false) String keyword,
@@ -49,6 +52,7 @@ public class AdminDepartmentController {
     }
 
     // Filter Departments by Status
+    @PreAuthorize("hasAuthority('DEPARTMENT_VIEW')")
     @GetMapping("/filter")
     public ResponseEntity<List<DepartmentResponse>> getDepartmentsByStatus(
             @RequestParam Boolean active) {
@@ -59,6 +63,7 @@ public class AdminDepartmentController {
     }
 
     // Paginated Departments
+    @PreAuthorize("hasAuthority('DEPARTMENT_VIEW')")
     @GetMapping("/page")
     public ResponseEntity<Page<DepartmentResponse>> getDepartmentsPage(
             @RequestParam(defaultValue = "0") int page,
@@ -70,6 +75,7 @@ public class AdminDepartmentController {
     }
 
     // Search Departments by Name or Code
+    @PreAuthorize("hasAuthority('DEPARTMENT_VIEW')")
     @GetMapping("/search")
     public ResponseEntity<List<DepartmentResponse>> searchDepartments(
             @RequestParam String keyword) {
@@ -80,6 +86,7 @@ public class AdminDepartmentController {
     }
 
     // 3. Get Department By ID
+    @PreAuthorize("hasAuthority('DEPARTMENT_VIEW')")
     @GetMapping("/{id}")
     public ResponseEntity<DepartmentResponse> getDepartmentById(
             @PathVariable Long id) {
@@ -90,6 +97,7 @@ public class AdminDepartmentController {
     }
 
     // 4. Update Department
+    @PreAuthorize("hasAuthority('DEPARTMENT_UPDATE')")
     @PutMapping("/{id}")
     public ResponseEntity<DepartmentResponse> updateDepartment(
             @PathVariable Long id,
@@ -101,6 +109,7 @@ public class AdminDepartmentController {
     }
 
     // 5. Deactivate Department (Soft Delete with Audit Log)
+    @PreAuthorize("hasAuthority('DEPARTMENT_STATUS_MANAGE')")
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivateDepartment(
             @PathVariable Long id,
@@ -117,6 +126,7 @@ public class AdminDepartmentController {
     }
 
     // 6. Reactivate Department (with Audit Log)
+    @PreAuthorize("hasAuthority('DEPARTMENT_STATUS_MANAGE')")
     @PatchMapping("/{id}/reactivate")
     public ResponseEntity<Void> reactivateDepartment(
             @PathVariable Long id,
@@ -133,6 +143,7 @@ public class AdminDepartmentController {
     }
 
     // 7. Get Department Status Change History (Audit Log)
+    @PreAuthorize("hasAuthority('DEPARTMENT_VIEW')")
     @GetMapping("/{id}/history")
     public ResponseEntity<List<DepartmentStatusHistoryResponse>>
             getDepartmentStatusHistory(@PathVariable Long id) {
