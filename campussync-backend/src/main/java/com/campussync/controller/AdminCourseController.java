@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,6 +22,7 @@ public class AdminCourseController {
     private final CourseService courseService;
 
     // 1. Create Course
+    @PreAuthorize("hasAuthority('COURSE_CREATE')")
     @PostMapping
     public ResponseEntity<CourseResponse> createCourse(
             @Valid @RequestBody CourseRequest request) {
@@ -30,12 +32,14 @@ public class AdminCourseController {
     }
 
     // 2. Get All Courses
+    @PreAuthorize("hasAuthority('COURSE_VIEW')")
     @GetMapping
     public ResponseEntity<List<CourseResponse>> getAllCourses() {
         return ResponseEntity.ok(courseService.getAllCourses());
     }
 
     // 3. Get Course by ID
+    @PreAuthorize("hasAuthority('COURSE_VIEW')")
     @GetMapping("/{id}")
     public ResponseEntity<CourseResponse> getCourseById(
             @PathVariable Long id) {
@@ -43,6 +47,7 @@ public class AdminCourseController {
     }
 
     // 4. Update Course
+    @PreAuthorize("hasAuthority('COURSE_UPDATE')")
     @PutMapping("/{id}")
     public ResponseEntity<CourseResponse> updateCourse(
             @PathVariable Long id,
@@ -54,6 +59,7 @@ public class AdminCourseController {
     }
 
     // 5. Deactivate Course
+    @PreAuthorize("hasAuthority('COURSE_STATUS_MANAGE')")
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivateCourse(
             @PathVariable Long id) {
@@ -64,6 +70,7 @@ public class AdminCourseController {
     }
 
     // 6. Reactivate Course
+    @PreAuthorize("hasAuthority('COURSE_STATUS_MANAGE')")
     @PatchMapping("/{id}/reactivate")
     public ResponseEntity<Void> reactivateCourse(
             @PathVariable Long id) {
