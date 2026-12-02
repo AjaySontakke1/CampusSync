@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +25,7 @@ public class AdminSemesterOfferingController {
     private final SemesterOfferingService offeringService;
 
     // 1. Create a semester offering
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_CREATE')")
     @PostMapping
     public ResponseEntity<SemesterOfferingResponse> createOffering(
             @Valid @RequestBody SemesterOfferingRequest request,
@@ -37,12 +39,14 @@ public class AdminSemesterOfferingController {
     }
 
     // 2. Get all semester offerings
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_VIEW')")
     @GetMapping
     public ResponseEntity<List<SemesterOfferingResponse>> getAllOfferings() {
         return ResponseEntity.ok(offeringService.getAllOfferings());
     }
 
     // 2.1 Get semester offering by ID
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_VIEW')")
     @GetMapping("/{offeringId}")
     public ResponseEntity<SemesterOfferingResponse> getOfferingById(
             @PathVariable Long offeringId) {
@@ -53,6 +57,7 @@ public class AdminSemesterOfferingController {
     }
 
     // 2.2 Update semester offering dates
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_UPDATE')")
     @PutMapping("/{offeringId}")
     public ResponseEntity<SemesterOfferingResponse> updateOffering(
             @PathVariable Long offeringId,
@@ -64,6 +69,7 @@ public class AdminSemesterOfferingController {
     }
 
     // 3. Get semester offerings by academic year
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_VIEW')")
     @GetMapping("/academic-year/{academicYearId}")
     public ResponseEntity<List<SemesterOfferingResponse>> getOfferingsByAcademicYear(
             @PathVariable Long academicYearId) {
@@ -72,6 +78,7 @@ public class AdminSemesterOfferingController {
     }
 
     // 4. Get semester offerings by status
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_VIEW')")
     @GetMapping("/status/{status}")
     public ResponseEntity<List<SemesterOfferingResponse>> getOfferingsByStatus(
             @PathVariable SemesterStatus status) {
@@ -80,6 +87,7 @@ public class AdminSemesterOfferingController {
     }
 
     // 5. Activate a semester offering (with Audit History)
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_MANAGE')")
     @PatchMapping("/{offeringId}/activate")
     public ResponseEntity<SemesterOfferingResponse> activateOffering(
             @PathVariable Long offeringId,
@@ -96,6 +104,7 @@ public class AdminSemesterOfferingController {
     }
 
     // 6. Complete a semester offering and close active enrollments
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_MANAGE')")
     @PatchMapping("/{offeringId}/complete")
     public ResponseEntity<SemesterOfferingResponse> completeOffering(
             @PathVariable Long offeringId,
@@ -112,6 +121,7 @@ public class AdminSemesterOfferingController {
     }
 
     // 7. Cancel an upcoming semester offering
+    @PreAuthorize("hasAuthority('SEMESTER_OFFERING_MANAGE')")
     @PatchMapping("/{offeringId}/cancel")
     public ResponseEntity<SemesterOfferingResponse> cancelOffering(
             @PathVariable Long offeringId,
