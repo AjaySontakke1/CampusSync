@@ -8,18 +8,19 @@ import com.campussync.repository.RolePermissionRepository;
 import com.campussync.repository.SystemRoleRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthorizationSeedService {
 
     private final SystemRoleRepository roleRepository;
@@ -45,13 +46,12 @@ public class AuthorizationSeedService {
         // Step 1: Create missing permissions
         Map<String, Permission> permissions = seedPermissions();
 
-        // Step 2: Create missing roles
-        Map<String, SystemRole> newRoles = seedRoles();
+        // Step 2: Create missing predefined roles
+        seedRoles();
 
-        // Step 3: Assign default permissions
-        // only to roles created during this startup
-        seedRolePermissions(newRoles, permissions);
-
+        // Step 3: Synchronize default permissions for predefined roles
+        // (additive only: preserves custom roles and manually assigned permissions)
+        seedRolePermissions(permissions);
     }
 
     private Map<String, Permission> seedPermissions() {
@@ -78,9 +78,7 @@ public class AuthorizationSeedService {
         return permissions;
     }
 
-    private Map<String, SystemRole> seedRoles() {
-
-        Map<String, SystemRole> newRoles = new LinkedHashMap<>();
+    private void seedRoles() {
 
         for (RoleDefinition definition : roleDefinitions()) {
 
@@ -95,58 +93,82 @@ public class AuthorizationSeedService {
                     .active(true)
                     .build();
 
-            SystemRole savedRole = roleRepository.save(role);
-
-            newRoles.put(definition.code(), savedRole);
+            roleRepository.save(role);
         }
-
-        return newRoles;
     }
 
     private void seedRolePermissions(
-            Map<String, SystemRole> newRoles,
             Map<String, Permission> permissions) {
 
-        Map<String, List<String>> rolePermissionMap =
+        // Super Admin always receives all developer-defined permissions.
+        syncRolePermissions(
+                "SUPER_ADMIN",
+                new ArrayList<>(permissions.keySet()),
+                permissions
+        );
+
+        // Process only predefined roles listed in our default mapping.
+        // Custom roles are not included in this map.
+        Map<String, List<String>> defaultMappings =
                 defaultRolePermissions();
 
-        for (Map.Entry<String, SystemRole> entry : newRoles.entrySet()) {
+        for (Map.Entry<String, List<String>> entry
+                : defaultMappings.entrySet()) {
 
             String roleCode = entry.getKey();
-            SystemRole role = entry.getValue();
+            List<String> permissionCodes = "SUPER_ADMIN".equals(roleCode)
+                    ? new ArrayList<>(permissions.keySet())
+                    : entry.getValue();
 
-            List<String> permissionCodes;
+            syncRolePermissions(roleCode, permissionCodes, permissions);
+        }
+    }
 
-            if ("SUPER_ADMIN".equals(roleCode)) {
-                permissionCodes = new ArrayList<>(permissions.keySet());
-            } else {
-                permissionCodes = rolePermissionMap.getOrDefault(
-                        roleCode,
-                        List.of()
-                );
+    private void syncRolePermissions(
+            String roleCode,
+            List<String> permissionCodes,
+            Map<String, Permission> permissions) {
+
+        SystemRole role = roleRepository
+                .findByRoleCode(roleCode)
+                .orElse(null);
+
+        if (role == null) {
+            log.warn(
+                    "Default role {} was not found. Skipping permission seeding.",
+                    roleCode);
+            return;
+        }
+
+        for (String permissionCode : permissionCodes) {
+
+            Permission permission = permissions.get(permissionCode);
+
+            if (permission == null) {
+                log.warn(
+                        "Permission {} was not found. Skipping mapping for role {}.",
+                        permissionCode,
+                        roleCode);
+                continue;
             }
 
-            for (String permissionCode : permissionCodes) {
+            boolean mappingExists = rolePermissionRepository
+                    .existsByRoleAndPermission(role, permission);
 
-                Permission permission = permissions.get(permissionCode);
+            if (!mappingExists) {
 
-                if (permission == null) {
-                    throw new IllegalStateException(
-                            "Permission not found: " + permissionCode
-                    );
-                }
+                RolePermission rolePermission =
+                        RolePermission.builder()
+                                .role(role)
+                                .permission(permission)
+                                .build();
 
-                if (!rolePermissionRepository
-                        .existsByRoleAndPermission(role, permission)) {
+                rolePermissionRepository.save(rolePermission);
 
-                    RolePermission rolePermission =
-                            RolePermission.builder()
-                                    .role(role)
-                                    .permission(permission)
-                                    .build();
-
-                    rolePermissionRepository.save(rolePermission);
-                }
+                log.info(
+                        "Assigned permission {} to role {}",
+                        permissionCode,
+                        roleCode);
             }
         }
     }
