@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,6 +22,7 @@ public class CourseEnrollmentController {
     private final CourseEnrollmentService enrollmentService;
 
     // 1. Create Enrollment
+    @PreAuthorize("hasAuthority('ENROLLMENT_CREATE')")
     @PostMapping
     public ResponseEntity<CourseEnrollmentResponse> createEnrollment(
             @Valid @RequestBody CourseEnrollmentRequest request) {
@@ -30,6 +32,7 @@ public class CourseEnrollmentController {
     }
 
     // 2. Get All Active Enrollments
+    @PreAuthorize("hasAuthority('ENROLLMENT_VIEW')")
     @GetMapping
     public ResponseEntity<List<CourseEnrollmentResponse>> getAllEnrollments() {
 
@@ -38,6 +41,7 @@ public class CourseEnrollmentController {
     }
 
     // 3. Get Enrollment By ID
+    @PreAuthorize("hasAuthority('ENROLLMENT_VIEW')")
     @GetMapping("/{enrollmentId}")
     public ResponseEntity<CourseEnrollmentResponse> getEnrollmentById(
             @PathVariable Long enrollmentId) {
@@ -47,6 +51,7 @@ public class CourseEnrollmentController {
     }
 
     // 4. Filter Enrollments By Class
+    @PreAuthorize("hasAuthority('ENROLLMENT_VIEW')")
     @GetMapping("/class")
     public ResponseEntity<List<CourseEnrollmentResponse>> getClassEnrollments(
             @RequestParam Long courseId,
@@ -63,6 +68,7 @@ public class CourseEnrollmentController {
     }
 
     // 5. Update Enrollment
+    @PreAuthorize("hasAuthority('ENROLLMENT_UPDATE')")
     @PutMapping("/{enrollmentId}")
     public ResponseEntity<CourseEnrollmentResponse> updateEnrollment(
             @PathVariable Long enrollmentId,
@@ -73,6 +79,7 @@ public class CourseEnrollmentController {
     }
 
     // 6. Deactivate Enrollment
+    @PreAuthorize("hasAuthority('ENROLLMENT_DEACTIVATE')")
     @DeleteMapping("/{enrollmentId}")
     public ResponseEntity<Void> deactivateEnrollment(
             @PathVariable Long enrollmentId) {
