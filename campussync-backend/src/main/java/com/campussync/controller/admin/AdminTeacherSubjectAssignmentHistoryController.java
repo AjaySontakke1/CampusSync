@@ -6,6 +6,7 @@ import com.campussync.service.TeacherSubjectAssignmentHistoryService;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,6 +19,7 @@ public class AdminTeacherSubjectAssignmentHistoryController {
     private final TeacherSubjectAssignmentHistoryService historyService;
 
     // GET ASSIGNMENT HISTORY
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_VIEW')")
     @GetMapping("/{assignmentId}/history")
     public ResponseEntity<List<TeacherSubjectAssignmentHistoryResponse>>
             getAssignmentHistory(
