@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,6 +23,7 @@ public class AdminTeacherSubjectAssignmentController {
     private final TeacherSubjectAssignmentService assignmentService;
 
     // CREATE ASSIGNMENT
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_CREATE')")
     @PostMapping
     public ResponseEntity<TeacherSubjectAssignmentResponse> createAssignment(
             @Valid @RequestBody TeacherSubjectAssignmentRequest request,
@@ -37,6 +39,7 @@ public class AdminTeacherSubjectAssignmentController {
     }
 
     // GET ALL ASSIGNMENTS
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_VIEW')")
     @GetMapping
     public ResponseEntity<List<TeacherSubjectAssignmentResponse>> getAllAssignments() {
 
@@ -47,6 +50,7 @@ public class AdminTeacherSubjectAssignmentController {
     }
 
     // GET ACTIVE ASSIGNMENTS
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_VIEW')")
     @GetMapping("/active")
     public ResponseEntity<List<TeacherSubjectAssignmentResponse>> getActiveAssignments() {
 
@@ -57,6 +61,7 @@ public class AdminTeacherSubjectAssignmentController {
     }
 
     // GET ASSIGNMENT BY ID
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_VIEW')")
     @GetMapping("/{id}")
     public ResponseEntity<TeacherSubjectAssignmentResponse> getAssignmentById(
             @PathVariable Long id) {
@@ -68,6 +73,7 @@ public class AdminTeacherSubjectAssignmentController {
     }
 
     // GET ASSIGNMENTS BY TEACHER
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_VIEW')")
     @GetMapping("/teacher/{teacherId}")
     public ResponseEntity<List<TeacherSubjectAssignmentResponse>> getAssignmentsByTeacher(
             @PathVariable Long teacherId) {
@@ -79,6 +85,7 @@ public class AdminTeacherSubjectAssignmentController {
     }
 
     // UPDATE ASSIGNMENT
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_UPDATE')")
     @PutMapping("/{id}")
     public ResponseEntity<TeacherSubjectAssignmentResponse> updateAssignment(
             @PathVariable Long id,
@@ -95,6 +102,7 @@ public class AdminTeacherSubjectAssignmentController {
     }
 
     // DEACTIVATE ASSIGNMENT
+    @PreAuthorize("hasAuthority('TEACHER_ASSIGNMENT_DEACTIVATE')")
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<String> deactivateAssignment(
             @PathVariable Long id,
