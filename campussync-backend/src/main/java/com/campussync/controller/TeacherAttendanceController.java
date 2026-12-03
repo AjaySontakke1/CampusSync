@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,6 +31,7 @@ public class TeacherAttendanceController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ATTENDANCE_MARK')")
     public ResponseEntity<AttendanceResponse> markAttendance(
             @Valid @RequestBody MarkAttendanceRequest request,
             Authentication authentication) {
@@ -53,6 +55,7 @@ public class TeacherAttendanceController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('ATTENDANCE_VIEW')")
     public ResponseEntity<List<AttendanceResponse>> getAttendanceByDate(
             @RequestParam LocalDate date,
             Authentication authentication) {
@@ -65,6 +68,7 @@ public class TeacherAttendanceController {
     }
 
     @GetMapping("/subject/{subjectId}")
+    @PreAuthorize("hasAuthority('ATTENDANCE_VIEW')")
     public ResponseEntity<List<AttendanceResponse>> getAttendanceBySubject(
             @PathVariable Long subjectId,
             @RequestParam LocalDate date,
@@ -78,6 +82,7 @@ public class TeacherAttendanceController {
     }
 
     @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('ATTENDANCE_VIEW')")
     public ResponseEntity<AttendanceSummaryResponse> getAttendanceSummary(
             @RequestParam Long subjectId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -95,6 +100,7 @@ public class TeacherAttendanceController {
     }
 
     @PutMapping("/{attendanceId}")
+    @PreAuthorize("hasAuthority('ATTENDANCE_UPDATE')")
     public ResponseEntity<AttendanceResponse> updateAttendance(
             @PathVariable Long attendanceId,
             @Valid @RequestBody UpdateAttendanceRequest request,
@@ -121,6 +127,7 @@ public class TeacherAttendanceController {
     }
 
     @DeleteMapping("/{attendanceId}")
+    @PreAuthorize("hasAuthority('ATTENDANCE_DELETE')")
     public ResponseEntity<Void> deleteAttendance(
             @PathVariable Long attendanceId,
             Authentication authentication) {
@@ -134,6 +141,7 @@ public class TeacherAttendanceController {
     }
 
     @GetMapping("/students")
+    @PreAuthorize("hasAuthority('ATTENDANCE_MARK')")
     public ResponseEntity<List<AttendanceStudentResponse>> getStudentsForAttendance(
             @RequestParam Long assignmentId,
             Authentication authentication) {
@@ -148,6 +156,7 @@ public class TeacherAttendanceController {
     }
 
     @PostMapping("/bulk")
+    @PreAuthorize("hasAuthority('ATTENDANCE_MARK')")
     public ResponseEntity<List<AttendanceResponse>> markBulkAttendance(
             @Valid @RequestBody BulkAttendanceRequest request,
             Authentication authentication) {
