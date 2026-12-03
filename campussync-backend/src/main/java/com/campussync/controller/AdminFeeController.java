@@ -6,6 +6,7 @@ import com.campussync.service.FeeConcessionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,6 +20,7 @@ public class AdminFeeController {
     private final FeeConcessionService feeConcessionService;
 
     @GetMapping("/concessions/pending")
+    @PreAuthorize("hasAuthority('FEE_CONCESSION_VIEW')")
     public ResponseEntity<List<FeeConcessionResponseDTO>> getPendingConcessions() {
 
         return ResponseEntity.ok(
@@ -27,6 +29,7 @@ public class AdminFeeController {
     }
 
     @PutMapping("/concessions/{id}/decision")
+    @PreAuthorize("hasAuthority('FEE_CONCESSION_APPROVE')")
     public ResponseEntity<FeeConcessionResponseDTO> decideConcession(
             @PathVariable Long id,
             @Valid @RequestBody FeeConcessionDecisionDTO request,
