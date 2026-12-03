@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,6 +24,7 @@ public class FeeStructureController {
 
     // 1. Create Fee Structure
     @PostMapping
+    @PreAuthorize("hasAuthority('FEE_STRUCTURE_CREATE')")
     public ResponseEntity<FeeStructureResponseDTO> createFeeStructure(
             @Valid @RequestBody FeeStructureRequestDTO request) {
 
@@ -32,6 +34,7 @@ public class FeeStructureController {
 
     // 2. Get All Active Fee Structures
     @GetMapping
+    @PreAuthorize("hasAuthority('FEE_STRUCTURE_VIEW')")
     public ResponseEntity<List<FeeStructureResponseDTO>>
             getAllFeeStructures() {
 
@@ -41,6 +44,7 @@ public class FeeStructureController {
 
     // 3. Get Fee Structure By ID
     @GetMapping("/{feeStructureId}")
+    @PreAuthorize("hasAuthority('FEE_STRUCTURE_VIEW')")
     public ResponseEntity<FeeStructureResponseDTO> getFeeStructureById(
             @PathVariable Long feeStructureId) {
 
@@ -50,6 +54,7 @@ public class FeeStructureController {
 
     // 4. Update Fee Structure
     @PutMapping("/{feeStructureId}")
+    @PreAuthorize("hasAuthority('FEE_STRUCTURE_UPDATE')")
     public ResponseEntity<FeeStructureResponseDTO> updateFeeStructure(
             @PathVariable Long feeStructureId,
             @Valid @RequestBody FeeStructureRequestDTO request) {
@@ -61,6 +66,7 @@ public class FeeStructureController {
 
     // 5. Deactivate Fee Structure
     @DeleteMapping("/{feeStructureId}")
+    @PreAuthorize("hasAuthority('FEE_STRUCTURE_DEACTIVATE')")
     public ResponseEntity<Void> deactivateFeeStructure(
             @PathVariable Long feeStructureId) {
 
@@ -71,6 +77,7 @@ public class FeeStructureController {
 
     // 6. Assign Fee Structure to Enrolled Students
     @PostMapping("/{feeStructureId}/assign")
+    @PreAuthorize("hasAuthority('FEE_STRUCTURE_ASSIGN')")
     public ResponseEntity<FeeAssignmentResponseDTO> assignFeeStructure(
             @PathVariable Long feeStructureId) {
 
