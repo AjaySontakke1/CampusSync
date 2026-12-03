@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,6 +26,7 @@ public class AdminExaminationController {
     private final ExaminationFormService examinationFormService;
 
     @PostMapping("/sessions")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
     public ResponseEntity<ExaminationSessionResponseDTO> createSession(
             @Valid @RequestBody ExaminationSessionRequestDTO request) {
 
@@ -33,6 +35,7 @@ public class AdminExaminationController {
     }
 
     @GetMapping("/sessions")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
     public ResponseEntity<List<ExaminationSessionResponseDTO>> getSessions() {
 
         return ResponseEntity.ok(
@@ -40,6 +43,7 @@ public class AdminExaminationController {
     }
 
     @PutMapping("/sessions/{id}/open")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
     public ResponseEntity<ExaminationSessionResponseDTO> openSession(
             @PathVariable Long id) {
 
@@ -48,6 +52,7 @@ public class AdminExaminationController {
     }
 
     @PutMapping("/sessions/{id}/close")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
     public ResponseEntity<ExaminationSessionResponseDTO> closeSession(
             @PathVariable Long id) {
 
@@ -56,6 +61,7 @@ public class AdminExaminationController {
     }
 
     @PutMapping("/sessions/{id}/complete")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
     public ResponseEntity<ExaminationSessionResponseDTO> completeSession(
             @PathVariable Long id) {
 
@@ -64,6 +70,7 @@ public class AdminExaminationController {
     }
 
     @GetMapping("/sessions/{sessionId}/forms")
+    @PreAuthorize("hasAuthority('EXAM_FORM_VIEW')")
     public ResponseEntity<List<ExaminationFormReviewResponseDTO>> getFormsBySession(
             @PathVariable Long sessionId,
             @RequestParam(required = false) ExaminationFormStatus status) {
@@ -74,6 +81,7 @@ public class AdminExaminationController {
     }
 
     @PutMapping("/forms/{formId}/review")
+    @PreAuthorize("hasAuthority('EXAM_FORM_REVIEW')")
     public ResponseEntity<ExaminationFormReviewResponseDTO> reviewForm(
             @PathVariable Long formId,
             @Valid @RequestBody ExaminationFormReviewDTO request,
