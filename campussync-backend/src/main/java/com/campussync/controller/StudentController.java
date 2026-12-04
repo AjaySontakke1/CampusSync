@@ -22,6 +22,7 @@ import com.campussync.service.StudentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,6 +53,7 @@ public class StudentController {
     }
 
     @GetMapping("/assignments")
+    @PreAuthorize("hasAuthority('ASSIGNMENT_VIEW_OWN')")
     public ResponseEntity<List<AssignmentProgressDTO>> getMyAssignments(
             Authentication authentication) {
 
@@ -64,6 +66,7 @@ public class StudentController {
     }
 
     @GetMapping("/results")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_VIEW_OWN')")
     public ResponseEntity<List<ExamResultResponseDTO>> getMyExamResults(
             Authentication authentication) {
 
@@ -76,6 +79,7 @@ public class StudentController {
     }
 
     @GetMapping("/fees")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
     public ResponseEntity<List<StudentFeeDetailsResponseDTO>> getMyFees(
             Authentication authentication) {
 
@@ -88,6 +92,7 @@ public class StudentController {
     }
 
     @PostMapping("/fees/concessions")
+    @PreAuthorize("hasAuthority('FEE_CONCESSION_REQUEST')")
     public ResponseEntity<FeeConcessionResponseDTO> requestFeeConcession(
             @Valid @RequestBody FeeConcessionRequestDTO request,
             Authentication authentication) {
@@ -101,6 +106,7 @@ public class StudentController {
     }
 
     @GetMapping("/exam-fee-eligibility")
+    @PreAuthorize("hasAuthority('EXAM_ELIGIBILITY_VIEW_OWN')")
     public ResponseEntity<ExamFeeEligibilityResponseDTO> getMyExamFeeEligibility(
             Authentication authentication) {
 
@@ -113,11 +119,13 @@ public class StudentController {
     }
 
     @GetMapping("/examination-sessions/available")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
     public ResponseEntity<List<ExaminationSessionResponseDTO>> getAvailableExaminationSessions() {
         return ResponseEntity.ok(examinationSessionService.getAvailableSessions());
     }
 
     @PostMapping("/examination-forms")
+    @PreAuthorize("hasAuthority('EXAM_FORM_SUBMIT')")
     public ResponseEntity<ExaminationFormResponseDTO> submitForm(
             @Valid @RequestBody ExaminationFormRequestDTO request,
             Authentication authentication) {
@@ -133,6 +141,7 @@ public class StudentController {
     }
 
     @GetMapping("/examination-forms")
+    @PreAuthorize("hasAuthority('EXAM_FORM_VIEW_OWN')")
     public ResponseEntity<List<ExaminationFormResponseDTO>> getMyForms(
             Authentication authentication) {
 
@@ -144,6 +153,7 @@ public class StudentController {
     }
 
     @GetMapping("/lecture-notes")
+    @PreAuthorize("hasAuthority('LECTURE_NOTE_VIEW')")
     public ResponseEntity<List<LectureNoteResponseDTO>> getMyLectureNotes(
             Authentication authentication) {
 
@@ -156,6 +166,7 @@ public class StudentController {
     }
 
     @GetMapping("/timetable")
+    @PreAuthorize("hasAuthority('TIMETABLE_VIEW_OWN')")
     public ResponseEntity<List<TimetableResponseDTO>> getMyTimetable(
             Authentication authentication) {
 
@@ -168,6 +179,7 @@ public class StudentController {
     }
 
     @GetMapping("/leave-requests")
+    @PreAuthorize("hasAuthority('LEAVE_REQUEST_VIEW_OWN')")
     public ResponseEntity<List<LeaveRequestResponseDTO>> getMyLeaveRequests(
             Authentication authentication) {
 
@@ -180,6 +192,7 @@ public class StudentController {
     }
 
     @GetMapping("/announcements")
+    @PreAuthorize("hasAuthority('NOTICE_VIEW')")
     public ResponseEntity<List<AnnouncementResponseDTO>> getMyAnnouncements() {
 
         List<AnnouncementResponseDTO> announcements =
