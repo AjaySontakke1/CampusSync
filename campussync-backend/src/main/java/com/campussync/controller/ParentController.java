@@ -12,6 +12,7 @@ import com.campussync.dto.StudentResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
 import com.campussync.service.ParentService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +32,7 @@ public class ParentController {
     }
 
     @GetMapping("/students")
+    @PreAuthorize("hasAuthority('CHILD_PROFILE_VIEW')")
     public ResponseEntity<List<StudentResponseDTO>> getMyStudents(Authentication authentication) {
         String email = authentication.getName();
         List<StudentResponseDTO> students = parentService.getMyStudents(email);
@@ -38,6 +40,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}")
+    @PreAuthorize("hasAuthority('CHILD_PROFILE_VIEW')")
     public ResponseEntity<StudentResponseDTO> getMyStudent(
             @PathVariable Long studentId,
             Authentication authentication) {
@@ -47,6 +50,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}/attendance")
+    @PreAuthorize("hasAuthority('CHILD_ATTENDANCE_VIEW')")
     public ResponseEntity<AttendanceResponseDTO> getChildAttendance(
             @PathVariable Long studentId,
             Authentication authentication) {
@@ -56,6 +60,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}/results")
+    @PreAuthorize("hasAuthority('CHILD_EXAM_RESULT_VIEW')")
     public ResponseEntity<List<ExamResultResponseDTO>> getChildExamResults(
             @PathVariable Long studentId,
             Authentication authentication) {
@@ -65,6 +70,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}/fees")
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
     public ResponseEntity<List<FeeResponseDTO>> getChildFees(
             @PathVariable Long studentId,
             Authentication authentication) {
@@ -74,6 +80,7 @@ public class ParentController {
     }
 
     @GetMapping("/children/fees")
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
     public ResponseEntity<List<ParentChildFeeDetailsResponseDTO>>
             getMyChildrenFeeDetails(Authentication authentication) {
 
@@ -86,6 +93,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}/assignments")
+    @PreAuthorize("hasAuthority('CHILD_ASSIGNMENT_VIEW')")
     public ResponseEntity<List<AssignmentProgressDTO>> getChildAssignmentProgress(
             @PathVariable Long studentId,
             Authentication authentication) {
@@ -95,6 +103,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}/lecture-notes")
+    @PreAuthorize("hasAuthority('CHILD_LECTURE_NOTE_VIEW')")
     public ResponseEntity<List<LectureNoteResponseDTO>> getChildLectureNotes(
             @PathVariable Long studentId,
             Authentication authentication) {
@@ -104,6 +113,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}/timetable")
+    @PreAuthorize("hasAuthority('CHILD_TIMETABLE_VIEW')")
     public ResponseEntity<List<TimetableResponseDTO>> getChildTimetable(
             @PathVariable Long studentId,
             Authentication authentication) {
@@ -113,6 +123,7 @@ public class ParentController {
     }
 
     @GetMapping("/announcements")
+    @PreAuthorize("hasAuthority('CHILD_NOTICE_VIEW')")
     public ResponseEntity<List<AnnouncementResponseDTO>> getAnnouncements(
             Authentication authentication) {
         String email = authentication.getName();
@@ -121,6 +132,7 @@ public class ParentController {
     }
 
     @GetMapping("/students/{studentId}/leave-requests")
+    @PreAuthorize("hasAuthority('CHILD_LEAVE_REQUEST_VIEW')")
     public ResponseEntity<List<LeaveRequestResponseDTO>> getChildLeaveRequests(
             @PathVariable Long studentId,
             Authentication authentication) {
