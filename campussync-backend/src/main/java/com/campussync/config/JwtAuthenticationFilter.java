@@ -55,6 +55,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        SecurityContextHolder.clearContext();
+
         String token = header.substring(7);
 
         try {
