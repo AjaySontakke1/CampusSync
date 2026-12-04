@@ -187,6 +187,21 @@ public class TeacherSubjectAssignmentService {
                 .toList();
     }
 
+    // GET MY ASSIGNMENTS (LOGGED-IN TEACHER)
+    @Transactional(readOnly = true)
+    public List<TeacherSubjectAssignmentResponse> getMyAssignments(
+            String teacherEmail) {
+
+        Teacher teacher = teacherRepository.findByUserEmail(teacherEmail)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Teacher profile not found"));
+
+        return assignmentRepository.findByTeacher(teacher)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
     // UPDATE ASSIGNMENT
     public TeacherSubjectAssignmentResponse updateAssignment(
             Long assignmentId,
