@@ -34,6 +34,10 @@ public class SystemRole {
     private boolean active = true;
 
     @Builder.Default
+    @Column(name = "is_system_role", nullable = false)
+    private boolean systemRole = false;
+
+    @Builder.Default
     @OneToMany(mappedBy = "role")
     private List<UserRole> userRoles = new ArrayList<>();
 

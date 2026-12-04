@@ -17,11 +17,32 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AuthorizationSeedService {
+
+    private static final Set<String> PREDEFINED_ROLE_CODES = Set.of(
+            "SUPER_ADMIN",
+            "PRINCIPAL",
+            "OFFICE_ADMIN",
+            "ACCOUNTS_OFFICER",
+            "ACCOUNTS_STAFF",
+            "EXAM_OFFICER",
+            "EXAM_STAFF",
+            "DEPARTMENT_ADMIN",
+            "HOD",
+            "CLASS_COORDINATOR",
+            "TEACHER",
+            "STUDENT",
+            "PARENT"
+    );
+
+    public static boolean isPredefinedRole(String roleCode) {
+        return roleCode != null && PREDEFINED_ROLE_CODES.contains(roleCode.trim().toUpperCase());
+    }
 
     private final SystemRoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
@@ -82,7 +103,12 @@ public class AuthorizationSeedService {
 
         for (RoleDefinition definition : roleDefinitions()) {
 
-            if (roleRepository.existsByRoleCode(definition.code())) {
+            SystemRole existing = roleRepository.findByRoleCode(definition.code()).orElse(null);
+            if (existing != null) {
+                if (!existing.isSystemRole()) {
+                    existing.setSystemRole(true);
+                    roleRepository.save(existing);
+                }
                 continue;
             }
 
@@ -91,6 +117,7 @@ public class AuthorizationSeedService {
                     .roleName(definition.name())
                     .description(definition.description())
                     .active(true)
+                    .systemRole(true)
                     .build();
 
             roleRepository.save(role);
