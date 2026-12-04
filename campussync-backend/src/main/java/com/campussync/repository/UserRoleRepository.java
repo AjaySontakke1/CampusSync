@@ -18,4 +18,6 @@ public interface UserRoleRepository
             User user,
             SystemRole role
     );
+
+    long countByRoleRoleCodeAndActiveTrueAndUserActiveTrue(String roleCode);
 }
