@@ -6,6 +6,7 @@ import com.campussync.dto.StudentSubjectAttendanceResponse;
 import com.campussync.service.StudentAttendanceService;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,6 +24,7 @@ public class StudentAttendanceController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('ATTENDANCE_VIEW_OWN')")
     public ResponseEntity<List<AttendanceResponse>> getMyAttendance(
             Authentication authentication) {
 
@@ -34,6 +36,7 @@ public class StudentAttendanceController {
     }
 
     @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('ATTENDANCE_VIEW_OWN')")
     public ResponseEntity<List<StudentSubjectAttendanceResponse>>
             getSubjectWiseAttendance(
                     @RequestParam Long academicYearId,
@@ -49,6 +52,7 @@ public class StudentAttendanceController {
     }
 
     @GetMapping("/academic-years")
+    @PreAuthorize("hasAuthority('ACADEMIC_YEAR_VIEW')")
     public ResponseEntity<List<AcademicYearResponse>> getAvailableAcademicYears() {
         return ResponseEntity.ok(attendanceService.getAvailableAcademicYears());
     }
