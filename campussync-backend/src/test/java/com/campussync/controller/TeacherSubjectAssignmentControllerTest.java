@@ -7,6 +7,7 @@ import com.campussync.service.AuthorizationService;
 import com.campussync.service.JwtService;
 import com.campussync.service.TeacherSubjectAssignmentService;
 
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -83,5 +84,15 @@ class TeacherSubjectAssignmentControllerTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(assignmentService);
+    }
+
+    @Test
+    @WithMockUser(username = "missing@campussync.edu", authorities = {"ROLE_TEACHER", "TEACHER_MY_ASSIGNMENTS_VIEW"})
+    void getMyAssignments_whenTeacherProfileMissing_returnsNotFound() throws Exception {
+        when(assignmentService.getMyAssignments("missing@campussync.edu"))
+                .thenThrow(new EntityNotFoundException("Teacher profile not found"));
+
+        mockMvc.perform(get("/api/teacher/assignments/my"))
+                .andExpect(status().isNotFound());
     }
 }
