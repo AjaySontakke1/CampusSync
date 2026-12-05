@@ -470,12 +470,22 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("TEACHER_ASSIGNMENT_DEACTIVATE",
                         "Deactivate Teacher Assignment", "ACADEMIC",
                         "Deactivate teacher subject assignments"),
-                new PermissionDefinition(
-                        "TEACHER_MY_ASSIGNMENTS_VIEW",
+                new PermissionDefinition("TEACHER_MY_ASSIGNMENTS_VIEW",
                         "View My Subject Assignments",
                         "ACADEMIC",
-                        "Allow teachers to view their own subject assignments"
-                ),
+                        "Allow teachers to view their own subject assignments"),
+                new PermissionDefinition("CLASS_TEACHER_ASSIGN",
+                        "Assign Class Teacher",
+                        "ACADEMIC",
+                        "Create class teacher assignments"),
+                new PermissionDefinition("CLASS_TEACHER_VIEW",
+                        "View Class Teacher Assignments",
+                        "ACADEMIC",
+                        "View class teacher assignments"),
+                new PermissionDefinition("CLASS_TEACHER_UPDATE",
+                        "Update Class Teacher Assignment",
+                        "ACADEMIC",
+                        "Update or deactivate class teacher assignments"),
 
                 // Parent Management
                 new PermissionDefinition("PARENT_VIEW",
