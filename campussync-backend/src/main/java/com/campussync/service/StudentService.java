@@ -12,6 +12,7 @@ import com.campussync.dto.TimetableResponseDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.PaymentHistoryResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
+import com.campussync.dto.response.StudentProfileResponseDTO;
 import com.campussync.entity.Announcement;
 import com.campussync.entity.Assignment;
 import com.campussync.entity.AssignmentSubmission;
@@ -21,6 +22,7 @@ import com.campussync.entity.ExamResult;
 import com.campussync.entity.Fee;
 import com.campussync.entity.LectureNote;
 import com.campussync.entity.LeaveRequest;
+import com.campussync.entity.Parent;
 import com.campussync.entity.Payment;
 import com.campussync.entity.Student;
 import com.campussync.entity.Timetable;
@@ -404,5 +406,49 @@ public class StudentService {
     @Transactional(readOnly = true)
     public ExamFeeEligibilityResponseDTO checkMyExamFeeEligibility(String email) {
         return examEligibilityService.checkEligibility(email);
+    }
+
+    @Transactional(readOnly = true)
+    public StudentProfileResponseDTO getMyProfile(String email) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
+
+        Student student = studentRepository.findByUser(user)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student profile not found"));
+
+        Parent parent = student.getParent();
+
+        return StudentProfileResponseDTO.builder()
+                .studentId(student.getStudentId())
+                .rollNumber(student.getRollNumber())
+                .registrationNumber(student.getRegistrationNumber())
+                .userId(user.getId())
+                .username(user.getUsername())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .email(user.getEmail())
+                .active(Boolean.TRUE.equals(user.getActive()))
+                .emailVerified(user.isEmailVerified())
+                .courseId(student.getCourse().getCourseId())
+                .courseName(student.getCourse().getCourseName())
+                .courseCode(student.getCourse().getCourseCode())
+                .semesterId(student.getSemester().getSemesterId())
+                .semesterName(student.getSemester().getSemesterName())
+                .division(student.getDivision())
+                .admissionYear(student.getAdmissionYear())
+                .dateOfBirth(student.getDateOfBirth())
+                .phone(student.getPhone())
+                .address(student.getAddress())
+                .parentId(parent != null ? parent.getParentId() : null)
+                .parentName(parent != null
+                        ? parent.getFirstName() + " " + parent.getLastName()
+                        : null)
+                .parentEmail(parent != null && parent.getUser() != null
+                        ? parent.getUser().getEmail()
+                        : null)
+                .build();
     }
 }

@@ -12,6 +12,7 @@ import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
+import com.campussync.dto.response.StudentProfileResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
@@ -50,6 +51,17 @@ public class StudentController {
         this.feeConcessionService = feeConcessionService;
         this.examinationFormService = examinationFormService;
         this.examinationSessionService = examinationSessionService;
+    }
+
+    @GetMapping("/profile")
+    @PreAuthorize("hasAuthority('STUDENT_PROFILE_VIEW_OWN')")
+    public ResponseEntity<StudentProfileResponseDTO> getMyProfile(
+            Authentication authentication) {
+
+        StudentProfileResponseDTO profile =
+                studentService.getMyProfile(authentication.getName());
+
+        return ResponseEntity.ok(profile);
     }
 
     @GetMapping("/assignments")
