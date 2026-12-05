@@ -46,6 +46,11 @@ public interface TeacherSubjectAssignmentRepository
             Teacher teacher
     );
 
+    Optional<TeacherSubjectAssignment> findByAssignmentIdAndTeacherAndActiveTrue(
+            Long assignmentId,
+            Teacher teacher
+    );
+
     List<TeacherSubjectAssignment> findByTeacher(Teacher teacher);
 
     List<TeacherSubjectAssignment> findByActiveTrue();
@@ -56,5 +61,14 @@ public interface TeacherSubjectAssignmentRepository
             Course course,
             Semester semester,
             AcademicYear academicYear
+    );
+
+    boolean existsByTeacherAndSubjectAndCourseAndSemesterAndAcademicYearAndDivisionAndActiveTrue(
+            Teacher teacher,
+            Subject subject,
+            Course course,
+            Semester semester,
+            AcademicYear academicYear,
+            String division
     );
 }

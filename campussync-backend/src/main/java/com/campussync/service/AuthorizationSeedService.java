@@ -368,6 +368,9 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("ASSIGNMENT_VIEW",
                         "View Assignments", "ACADEMIC",
                         "View assignments"),
+                new PermissionDefinition("ASSIGNMENT_UPDATE",
+                        "Update Assignment", "ACADEMIC",
+                        "Update or deactivate own assignments"),
                 new PermissionDefinition("LECTURE_NOTE_CREATE",
                         "Create Lecture Notes", "ACADEMIC",
                         "Upload lecture notes"),
@@ -724,6 +727,7 @@ public class AuthorizationSeedService {
                 "ATTENDANCE_UPDATE",
                 "ASSIGNMENT_CREATE",
                 "ASSIGNMENT_VIEW",
+                "ASSIGNMENT_UPDATE",
                 "LECTURE_NOTE_CREATE",
                 "LECTURE_NOTE_VIEW",
                 "TEACHER_MY_ASSIGNMENTS_VIEW"
