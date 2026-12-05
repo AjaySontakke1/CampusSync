@@ -9,8 +9,10 @@ import com.campussync.dto.FeeResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
+import com.campussync.dto.request.StudentAssignmentSubmissionRequestDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.PaymentHistoryResponseDTO;
+import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
 import com.campussync.dto.response.StudentProfileResponseDTO;
 import com.campussync.entity.Announcement;
@@ -28,6 +30,7 @@ import com.campussync.entity.Student;
 import com.campussync.entity.Timetable;
 import com.campussync.entity.User;
 import com.campussync.enums.AttendanceStatus;
+import com.campussync.enums.SubmissionStatus;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.AnnouncementRepository;
 import com.campussync.repository.AssignmentRepository;
@@ -47,7 +50,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -449,6 +455,111 @@ public class StudentService {
                 .parentEmail(parent != null && parent.getUser() != null
                         ? parent.getUser().getEmail()
                         : null)
+                .build();
+    }
+
+    @Transactional
+    public StudentAssignmentSubmissionResponseDTO submitAssignment(
+            Long assignmentId,
+            StudentAssignmentSubmissionRequestDTO request,
+            String email) {
+
+        // 1. Find the logged-in user
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
+
+        // 2. Find the student's profile
+        Student student = studentRepository.findByUser(user)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student profile not found"));
+
+        // 3. Find the assignment
+        Assignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Assignment not found"));
+
+        // 4. Check whether assignment is active
+        if (!assignment.isActive()) {
+            throw new IllegalStateException("This assignment is inactive");
+        }
+
+        // 5. Find active student enrollments
+        List<CourseEnrollment> enrollments =
+                courseEnrollmentRepository.findAllByStudentAndActiveTrue(student);
+
+        // 6. Check whether student belongs to the assignment's class
+        boolean eligible = enrollments.stream().anyMatch(enrollment -> {
+
+            boolean sameCourse = enrollment.getCourse().getCourseId()
+                    .equals(assignment.getCourse().getCourseId());
+
+            boolean sameSemester = enrollment.getSemester().getSemesterId()
+                    .equals(assignment.getSemester().getSemesterId());
+
+            boolean sameAcademicYear = enrollment.getAcademicYear().getAcademicYearId()
+                    .equals(assignment.getAcademicYear().getAcademicYearId());
+
+            boolean sameDivision = assignment.getDivision() == null
+                    || assignment.getDivision().isBlank()
+                    || Objects.equals(
+                            enrollment.getDivision(),
+                            assignment.getDivision());
+
+            return sameCourse && sameSemester
+                    && sameAcademicYear && sameDivision;
+        });
+
+        if (!eligible) {
+            throw new IllegalStateException(
+                    "You are not eligible to submit this assignment");
+        }
+
+        // 7. Check submission deadline
+        LocalDate today = LocalDate.now();
+
+        boolean isLate = assignment.getDueDate() != null
+                && today.isAfter(assignment.getDueDate());
+
+        // 8. Find existing submission
+        AssignmentSubmission submission =
+                assignmentSubmissionRepository
+                        .findByAssignmentIdAndStudent(assignmentId, student)
+                        .orElse(null);
+
+        if (submission != null && isLate) {
+            throw new IllegalStateException(
+                    "Resubmission is not allowed after the deadline");
+        }
+
+        // 9. Create or update submission
+        if (submission == null) {
+            submission = AssignmentSubmission.builder()
+                    .assignment(assignment)
+                    .student(student)
+                    .build();
+        }
+
+        submission.setFileUrl(request.getFileUrl().trim());
+        submission.setSubmissionDate(LocalDateTime.now());
+        submission.setStatus(
+                isLate ? SubmissionStatus.LATE : SubmissionStatus.SUBMITTED
+        );
+
+        // 10. Save submission
+        AssignmentSubmission savedSubmission =
+                assignmentSubmissionRepository.save(submission);
+
+        // 11. Return response
+        return StudentAssignmentSubmissionResponseDTO.builder()
+                .submissionId(savedSubmission.getSubmissionId())
+                .assignmentId(assignment.getAssignmentId())
+                .assignmentTitle(assignment.getTitle())
+                .fileUrl(savedSubmission.getFileUrl())
+                .submissionDate(savedSubmission.getSubmissionDate())
+                .status(savedSubmission.getStatus().name())
+                .marks(savedSubmission.getMarks())
+                .feedback(savedSubmission.getFeedback())
                 .build();
     }
 }

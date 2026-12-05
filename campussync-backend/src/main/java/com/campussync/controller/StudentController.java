@@ -7,10 +7,12 @@ import com.campussync.dto.ExamResultResponseDTO;
 import com.campussync.dto.FeeResponseDTO;
 import com.campussync.dto.request.ExaminationFormRequestDTO;
 import com.campussync.dto.request.FeeConcessionRequestDTO;
+import com.campussync.dto.request.StudentAssignmentSubmissionRequestDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
+import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
 import com.campussync.dto.response.StudentProfileResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
@@ -26,6 +28,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -75,6 +78,23 @@ public class StudentController {
                 studentService.getMyAssignments(email);
 
         return ResponseEntity.ok(assignments);
+    }
+
+    @PostMapping("/assignments/{assignmentId}/submit")
+    @PreAuthorize("hasAuthority('ASSIGNMENT_SUBMIT_OWN')")
+    public ResponseEntity<StudentAssignmentSubmissionResponseDTO> submitAssignment(
+            @PathVariable Long assignmentId,
+            @Valid @RequestBody StudentAssignmentSubmissionRequestDTO request,
+            Authentication authentication) {
+
+        StudentAssignmentSubmissionResponseDTO response =
+                studentService.submitAssignment(
+                        assignmentId,
+                        request,
+                        authentication.getName()
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/results")
