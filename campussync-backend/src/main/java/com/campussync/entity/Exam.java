@@ -40,6 +40,17 @@ public class Exam {
     @JoinColumn(name = "subject_id", nullable = false)
     private Subject subject;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "academic_year_id", nullable = false)
+    private AcademicYear academicYear;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "examination_session_id", nullable = false)
+    private ExaminationSession examinationSession;
+
+    @Column(name = "division", nullable = false, length = 20)
+    private String division;
+
     @Column(name = "exam_date", nullable = false)
     private LocalDate examDate;
 

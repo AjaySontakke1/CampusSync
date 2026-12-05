@@ -44,13 +44,10 @@ public class ExamResult {
     @Column(name = "remarks", length = 1000)
     private String remarks;
 
+    @Column(name = "published", nullable = false)
+    @Builder.Default
+    private boolean published = false;
+
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
-
-    @PrePersist
-    protected void onCreate() {
-        if (this.publishedAt == null) {
-            this.publishedAt = LocalDateTime.now();
-        }
-    }
 }
