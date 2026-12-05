@@ -377,6 +377,12 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("TEACHER_SUBMISSION_GRADE",
                         "Grade Assignment Submissions", "TEACHER_SUBMISSION",
                         "Grade student submissions and provide feedback"),
+                new PermissionDefinition("TEACHER_LEAVE_VIEW",
+                        "View Student Leave Requests", "ACADEMIC",
+                        "View assigned students' leave requests"),
+                new PermissionDefinition("TEACHER_LEAVE_DECIDE",
+                        "Decide Student Leave Requests", "ACADEMIC",
+                        "Approve or reject student leave requests"),
                 new PermissionDefinition("LECTURE_NOTE_CREATE",
                         "Create Lecture Notes", "ACADEMIC",
                         "Upload lecture notes"),
@@ -748,7 +754,9 @@ public class AuthorizationSeedService {
                 "TEACHER_SUBMISSION_GRADE",
                 "LECTURE_NOTE_CREATE",
                 "LECTURE_NOTE_VIEW",
-                "TEACHER_MY_ASSIGNMENTS_VIEW"
+                "TEACHER_MY_ASSIGNMENTS_VIEW",
+                "TEACHER_LEAVE_VIEW",
+                "TEACHER_LEAVE_DECIDE"
         ));
 
         // STUDENT
