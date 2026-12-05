@@ -10,6 +10,7 @@ import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
 import com.campussync.dto.request.StudentAssignmentSubmissionRequestDTO;
+import com.campussync.dto.request.StudentLeaveRequestDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.PaymentHistoryResponseDTO;
 import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
@@ -30,6 +31,7 @@ import com.campussync.entity.Student;
 import com.campussync.entity.Timetable;
 import com.campussync.entity.User;
 import com.campussync.enums.AttendanceStatus;
+import com.campussync.enums.LeaveStatus;
 import com.campussync.enums.SubmissionStatus;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.AnnouncementRepository;
@@ -560,6 +562,54 @@ public class StudentService {
                 .status(savedSubmission.getStatus().name())
                 .marks(savedSubmission.getMarks())
                 .feedback(savedSubmission.getFeedback())
+                .build();
+    }
+
+    @Transactional
+    public LeaveRequestResponseDTO submitLeaveRequest(
+            StudentLeaveRequestDTO request,
+            String email) {
+
+        // 1. Find logged-in user
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
+
+        // 2. Find the student's profile
+        Student student = studentRepository.findByUser(user)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student profile not found"));
+
+        // 3. Validate leave dates
+        if (request.getToDate().isBefore(request.getFromDate())) {
+            throw new IllegalArgumentException(
+                    "To date cannot be before from date");
+        }
+
+        // 4. Create leave request
+        LeaveRequest leaveRequest = LeaveRequest.builder()
+                .student(student)
+                .fromDate(request.getFromDate())
+                .toDate(request.getToDate())
+                .reason(request.getReason().trim())
+                .status(LeaveStatus.PENDING)
+                .build();
+
+        // 5. Save to database
+        LeaveRequest savedRequest =
+                leaveRequestRepository.save(leaveRequest);
+
+        // 6. Convert saved entity into response DTO
+        return LeaveRequestResponseDTO.builder()
+                .leaveRequestId(savedRequest.getLeaveRequestId())
+                .fromDate(savedRequest.getFromDate())
+                .toDate(savedRequest.getToDate())
+                .reason(savedRequest.getReason())
+                .status(savedRequest.getStatus().name())
+                .appliedAt(savedRequest.getAppliedAt())
+                .approvedByName(null)
+                .approvedAt(null)
+                .remarks(null)
                 .build();
     }
 }

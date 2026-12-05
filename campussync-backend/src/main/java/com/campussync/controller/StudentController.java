@@ -8,6 +8,7 @@ import com.campussync.dto.FeeResponseDTO;
 import com.campussync.dto.request.ExaminationFormRequestDTO;
 import com.campussync.dto.request.FeeConcessionRequestDTO;
 import com.campussync.dto.request.StudentAssignmentSubmissionRequestDTO;
+import com.campussync.dto.request.StudentLeaveRequestDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
@@ -221,6 +222,22 @@ public class StudentController {
                 studentService.getMyLeaveRequests(email);
 
         return ResponseEntity.ok(leaveRequests);
+    }
+
+    @PostMapping("/leave-requests")
+    @PreAuthorize("hasAuthority('LEAVE_REQUEST_SUBMIT_OWN')")
+    public ResponseEntity<LeaveRequestResponseDTO> submitLeaveRequest(
+            @Valid @RequestBody StudentLeaveRequestDTO request,
+            Authentication authentication) {
+
+        LeaveRequestResponseDTO response =
+                studentService.submitLeaveRequest(
+                        request,
+                        authentication.getName()
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(response);
     }
 
     @GetMapping("/announcements")

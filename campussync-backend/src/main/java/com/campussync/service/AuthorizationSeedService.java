@@ -539,6 +539,9 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("LEAVE_REQUEST_VIEW_OWN",
                         "View Own Leave Requests", "STUDENT",
                         "View own leave requests"),
+                new PermissionDefinition("LEAVE_REQUEST_SUBMIT_OWN",
+                        "Submit Own Leave Request", "STUDENT",
+                        "Submit own student leave request"),
                 new PermissionDefinition("ACADEMIC_YEAR_VIEW",
                         "View Academic Years", "ACADEMIC",
                         "View available academic years"),
@@ -743,6 +746,7 @@ public class AuthorizationSeedService {
                 "LECTURE_NOTE_VIEW",
                 "TIMETABLE_VIEW_OWN",
                 "LEAVE_REQUEST_VIEW_OWN",
+                "LEAVE_REQUEST_SUBMIT_OWN",
                 "ACADEMIC_YEAR_VIEW",
                 "NOTICE_VIEW"
         ));
