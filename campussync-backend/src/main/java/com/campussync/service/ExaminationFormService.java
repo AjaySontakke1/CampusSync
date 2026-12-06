@@ -33,6 +33,7 @@ public class ExaminationFormService {
     private final ExamEligibilityService eligibilityService;
     private final ExaminationSessionRepository sessionRepository;
     private final UserRepository userRepository;
+    private final ExaminationSubjectGenerationService subjectGenerationService;
 
     @Transactional
     public ExaminationFormResponseDTO submitForm(
@@ -78,9 +79,12 @@ public class ExaminationFormService {
                 .build();
 
         // 6. Save form
-        formRepository.save(form);
+        form = formRepository.save(form);
 
-        // 7. Return response
+        // 7. Generate regular and backlog subjects
+        subjectGenerationService.generateSubjects(form, student);
+
+        // 8. Return response
         return mapToResponse(form);
     }
 

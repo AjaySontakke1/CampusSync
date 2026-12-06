@@ -11,4 +11,6 @@ import java.util.List;
 public interface ExamResultRepository extends JpaRepository<ExamResult, Long> {
 
     List<ExamResult> findByStudent(Student student);
+
+    List<ExamResult> findByStudentAndPublishedTrue(Student student);
 }
