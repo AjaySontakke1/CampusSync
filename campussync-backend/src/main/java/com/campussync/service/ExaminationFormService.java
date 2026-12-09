@@ -5,6 +5,7 @@ import com.campussync.dto.request.ExaminationFormReviewDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationFormReviewResponseDTO;
+import com.campussync.dto.response.ExaminationSubjectPreviewDTO;
 import com.campussync.entity.ExaminationForm;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.Student;
@@ -86,6 +87,21 @@ public class ExaminationFormService {
 
         // 8. Return response
         return mapToResponse(form);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExaminationSubjectPreviewDTO> previewSubjects(
+            String email,
+            Long sessionId) {
+
+        Student student = studentRepository.findByUser_Email(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student not found"));
+
+        ExaminationSession session =
+                sessionService.validateSessionForSubmission(sessionId);
+
+        return subjectGenerationService.previewSubjects(session, student);
     }
 
     @Transactional(readOnly = true)

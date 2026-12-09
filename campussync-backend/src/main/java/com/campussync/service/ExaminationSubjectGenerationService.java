@@ -1,5 +1,6 @@
 package com.campussync.service;
 
+import com.campussync.dto.response.ExaminationSubjectPreviewDTO;
 import com.campussync.entity.*;
 import com.campussync.enums.ExaminationSubjectCategory;
 import com.campussync.enums.ResultStatus;
@@ -22,12 +23,53 @@ public class ExaminationSubjectGenerationService {
     private final SemesterSubjectAssignmentRepository semesterSubjectAssignmentRepository;
     private final ExaminationFormSubjectRepository formSubjectRepository;
 
+    private record SubjectSelection(
+            Subject subject,
+            ExaminationSubjectCategory category
+    ) {}
+
+    @Transactional(readOnly = true)
+    public List<ExaminationSubjectPreviewDTO> previewSubjects(
+            ExaminationSession session,
+            Student student) {
+
+        return buildSubjectSelections(session, student)
+                .stream()
+                .map(selection -> ExaminationSubjectPreviewDTO.builder()
+                        .subjectId(selection.subject().getSubjectId())
+                        .subjectName(selection.subject().getSubjectName())
+                        .subjectCode(selection.subject().getSubjectCode())
+                        .originalSemesterId(
+                                selection.subject().getSemester().getSemesterId()
+                        )
+                        .originalSemesterName(
+                                selection.subject().getSemester().getSemesterName()
+                        )
+                        .subjectCategory(selection.category())
+                        .build())
+                .toList();
+    }
+
     @Transactional
     public void generateSubjects(ExaminationForm form, Student student) {
 
-        ExaminationSession session = form.getExaminationSession();
+        List<SubjectSelection> selections =
+                buildSubjectSelections(form.getExaminationSession(), student);
 
-        // 1. Find the student's enrollment matching this examination session.
+        for (SubjectSelection selection : selections) {
+            saveFormSubject(
+                    form,
+                    selection.subject(),
+                    selection.category()
+            );
+        }
+    }
+
+    private List<SubjectSelection> buildSubjectSelections(
+            ExaminationSession session,
+            Student student) {
+
+        // 1. Find the matching active enrollment.
         List<CourseEnrollment> matchingEnrollments =
                 enrollmentRepository.findAllByStudentAndActiveTrue(student)
                         .stream()
@@ -58,21 +100,18 @@ public class ExaminationSubjectGenerationService {
 
         CourseEnrollment enrollment = matchingEnrollments.get(0);
 
-        // 2. Validate the student's semester offering.
+        // 2. Find and validate the semester offering.
         SemesterOffering offering = enrollment.getSemesterOffering();
+
         if (offering == null) {
             offering = semesterOfferingRepository
                     .findBySemesterAndAcademicYear(
                             enrollment.getSemester(),
                             enrollment.getAcademicYear()
                     )
-                    .orElse(null);
-        }
-
-        if (offering == null) {
-            throw new IllegalStateException(
-                    "Semester offering is not assigned to the student's enrollment"
-            );
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Semester offering is not assigned to the student's enrollment"
+                    ));
         }
 
         if (!Objects.equals(
@@ -87,8 +126,8 @@ public class ExaminationSubjectGenerationService {
             );
         }
 
-        // 3. Generate regular subjects from the actual offering.
-        Set<Long> regularSubjectIds = new HashSet<>();
+        // 3. Collect regular subjects.
+        Map<Long, SubjectSelection> selections = new LinkedHashMap<>();
 
         List<SemesterSubjectAssignment> assignments =
                 semesterSubjectAssignmentRepository
@@ -102,22 +141,20 @@ public class ExaminationSubjectGenerationService {
                 continue;
             }
 
-            if (!regularSubjectIds.add(subject.getSubjectId())) {
-                continue;
-            }
-
-            saveFormSubject(
-                    form,
-                    subject,
-                    ExaminationSubjectCategory.REGULAR
+            selections.putIfAbsent(
+                    subject.getSubjectId(),
+                    new SubjectSelection(
+                            subject,
+                            ExaminationSubjectCategory.REGULAR
+                    )
             );
         }
 
-        // 4. Retrieve only officially published results.
+        // 4. Retrieve published results only.
         List<ExamResult> publishedResults =
                 examResultRepository.findByStudentAndPublishedTrue(student);
 
-        // 5. Find the latest published result for each subject.
+        // 5. Identify the latest published result per subject.
         Map<Long, ExamResult> latestResultBySubject = new HashMap<>();
 
         Comparator<ExamResult> resultComparator =
@@ -138,7 +175,6 @@ public class ExaminationSubjectGenerationService {
 
             Exam exam = result.getExam();
 
-            // Results must belong to the student's course and division.
             if (!Objects.equals(
                     exam.getCourse().getCourseId(),
                     enrollment.getCourse().getCourseId()
@@ -153,11 +189,9 @@ public class ExaminationSubjectGenerationService {
                 continue;
             }
 
-            Subject subject = exam.getSubject();
-            Long subjectId = subject.getSubjectId();
+            Long subjectId = exam.getSubject().getSubjectId();
 
-            ExamResult existing =
-                    latestResultBySubject.get(subjectId);
+            ExamResult existing = latestResultBySubject.get(subjectId);
 
             if (existing == null ||
                     resultComparator.compare(result, existing) > 0) {
@@ -173,21 +207,24 @@ public class ExaminationSubjectGenerationService {
             Long subjectId = entry.getKey();
             ExamResult latestResult = entry.getValue();
 
-            // Do not add a regular subject again as backlog.
-            if (regularSubjectIds.contains(subjectId)) {
+            if (selections.containsKey(subjectId)) {
                 continue;
             }
 
             if (latestResult.getStatus() == ResultStatus.FAIL ||
                     latestResult.getStatus() == ResultStatus.ABSENT) {
 
-                saveFormSubject(
-                        form,
-                        latestResult.getExam().getSubject(),
-                        ExaminationSubjectCategory.BACKLOG
+                selections.put(
+                        subjectId,
+                        new SubjectSelection(
+                                latestResult.getExam().getSubject(),
+                                ExaminationSubjectCategory.BACKLOG
+                        )
                 );
             }
         }
+
+        return new ArrayList<>(selections.values());
     }
 
     private void saveFormSubject(

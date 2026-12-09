@@ -11,6 +11,7 @@ import com.campussync.dto.request.StudentAssignmentSubmissionRequestDTO;
 import com.campussync.dto.request.StudentLeaveRequestDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
+import com.campussync.dto.response.ExaminationSubjectPreviewDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
@@ -155,6 +156,21 @@ public class StudentController {
     @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
     public ResponseEntity<List<ExaminationSessionResponseDTO>> getAvailableExaminationSessions() {
         return ResponseEntity.ok(examinationSessionService.getAvailableSessions());
+    }
+
+    @GetMapping("/examination-forms/preview/{sessionId}")
+    @PreAuthorize("hasAuthority('EXAM_FORM_SUBMIT')")
+    public ResponseEntity<List<ExaminationSubjectPreviewDTO>> previewExaminationSubjects(
+            @PathVariable Long sessionId,
+            Authentication authentication) {
+
+        List<ExaminationSubjectPreviewDTO> subjects =
+                examinationFormService.previewSubjects(
+                        authentication.getName(),
+                        sessionId
+                );
+
+        return ResponseEntity.ok(subjects);
     }
 
     @PostMapping("/examination-forms")
