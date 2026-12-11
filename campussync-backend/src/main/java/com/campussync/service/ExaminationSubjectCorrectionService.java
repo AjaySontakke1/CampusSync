@@ -1,5 +1,6 @@
 package com.campussync.service;
 
+import com.campussync.dto.response.ExaminationFormSubjectAuditResponseDTO;
 import com.campussync.entity.*;
 import com.campussync.enums.ExaminationFormStatus;
 import com.campussync.enums.ExaminationSubjectAuditAction;
@@ -12,6 +13,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Objects;
+
 @Service
 @RequiredArgsConstructor
 public class ExaminationSubjectCorrectionService {
@@ -21,6 +25,9 @@ public class ExaminationSubjectCorrectionService {
     private final ExaminationFormSubjectAuditRepository auditRepository;
     private final SubjectRepository subjectRepository;
     private final UserRepository userRepository;
+    private final CourseEnrollmentRepository courseEnrollmentRepository;
+    private final SemesterOfferingRepository semesterOfferingRepository;
+    private final SemesterSubjectAssignmentRepository semesterSubjectAssignmentRepository;
 
     // 1. Add a subject to a submitted examination form.
     @Transactional
@@ -45,6 +52,8 @@ public class ExaminationSubjectCorrectionService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Subject not found")
                 );
+
+        validateSubjectEligibility(form, subject);
 
         User staff = getStaff(staffEmail);
 
@@ -178,6 +187,37 @@ public class ExaminationSubjectCorrectionService {
         );
     }
 
+    // 4. Retrieve correction audit history for an examination form.
+    @Transactional(readOnly = true)
+    public List<ExaminationFormSubjectAuditResponseDTO> getSubjectCorrectionHistory(
+            Long formId) {
+
+        ExaminationForm form = formRepository.findById(formId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Examination form not found"
+                        )
+                );
+
+        return auditRepository
+                .findByExaminationFormOrderByPerformedAtDesc(form)
+                .stream()
+                .map(audit -> ExaminationFormSubjectAuditResponseDTO.builder()
+                        .auditId(audit.getAuditId())
+                        .formSubjectId(audit.getFormSubjectId())
+                        .subjectId(audit.getSubject().getSubjectId())
+                        .subjectName(audit.getSubject().getSubjectName())
+                        .subjectCode(audit.getSubject().getSubjectCode())
+                        .action(audit.getAction())
+                        .oldCategory(audit.getOldCategory())
+                        .newCategory(audit.getNewCategory())
+                        .reason(audit.getReason())
+                        .performedByEmail(audit.getPerformedBy().getEmail())
+                        .performedAt(audit.getPerformedAt())
+                        .build())
+                .toList();
+    }
+
     // Verify the form exists and is eligible for correction.
     private ExaminationForm getEditableForm(Long formId) {
 
@@ -212,15 +252,23 @@ public class ExaminationSubjectCorrectionService {
         }
     }
 
-    // Find the authenticated staff account.
+    // Find and validate the authenticated staff account.
     private User getStaff(String staffEmail) {
 
-        return userRepository.findByEmail(staffEmail)
+        User staff = userRepository.findByEmail(staffEmail)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Staff user not found"
                         )
                 );
+
+        if (!Boolean.TRUE.equals(staff.getActive())) {
+            throw new IllegalStateException(
+                    "Inactive users cannot perform examination corrections"
+            );
+        }
+
+        return staff;
     }
 
     // Validate and normalize the mandatory correction reason.
@@ -263,5 +311,110 @@ public class ExaminationSubjectCorrectionService {
                         .build();
 
         auditRepository.save(audit);
+    }
+
+    // Validate that the subject is active and eligible for the student's offering/session.
+    private void validateSubjectEligibility(
+            ExaminationForm form,
+            Subject subject) {
+
+        ExaminationSession session = form.getExaminationSession();
+
+        // 1. The subject must be active.
+        if (!subject.isActive()) {
+            throw new IllegalArgumentException(
+                    "Inactive subjects cannot be added to an examination form"
+            );
+        }
+
+        // 2. The subject must belong to the examination session's semester.
+        if (!Objects.equals(
+                subject.getSemester().getSemesterId(),
+                session.getSemester().getSemesterId())) {
+
+            throw new IllegalArgumentException(
+                    "Subject does not belong to the examination session semester"
+            );
+        }
+
+        // 3. Find the student's active enrollment for this session.
+        List<CourseEnrollment> matchingEnrollments =
+                courseEnrollmentRepository
+                        .findAllByStudentAndActiveTrue(form.getStudent())
+                        .stream()
+                        .filter(enrollment ->
+                                Objects.equals(
+                                        enrollment.getSemester().getSemesterId(),
+                                        session.getSemester().getSemesterId()
+                                )
+                                &&
+                                Objects.equals(
+                                        enrollment.getAcademicYear().getAcademicYearId(),
+                                        session.getAcademicYear().getAcademicYearId()
+                                )
+                        )
+                        .toList();
+
+        if (matchingEnrollments.isEmpty()) {
+            throw new IllegalStateException(
+                    "Student has no active enrollment for this examination session"
+            );
+        }
+
+        if (matchingEnrollments.size() > 1) {
+            throw new IllegalStateException(
+                    "Multiple active enrollments found for this examination session"
+            );
+        }
+
+        CourseEnrollment enrollment = matchingEnrollments.get(0);
+
+        // 4. Get the semester offering associated with the enrollment.
+        SemesterOffering offering = enrollment.getSemesterOffering();
+
+        if (offering == null) {
+            offering = semesterOfferingRepository
+                    .findBySemesterAndAcademicYear(
+                            enrollment.getSemester(),
+                            enrollment.getAcademicYear()
+                    )
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Semester offering not found"
+                            )
+                    );
+        }
+
+        // 5. Verify that the offering matches the student's enrollment.
+        if (!Objects.equals(
+                offering.getSemester().getSemesterId(),
+                session.getSemester().getSemesterId())
+                ||
+                !Objects.equals(
+                        offering.getAcademicYear().getAcademicYearId(),
+                        session.getAcademicYear().getAcademicYearId())) {
+
+            throw new IllegalArgumentException(
+                    "Student semester offering does not match the examination session"
+            );
+        }
+
+        // 6. Verify that the subject is assigned to this semester offering.
+        boolean assignedToOffering =
+                semesterSubjectAssignmentRepository
+                        .findBySemesterOfferingAndActiveTrue(offering)
+                        .stream()
+                        .anyMatch(assignment ->
+                                Objects.equals(
+                                        assignment.getSubject().getSubjectId(),
+                                        subject.getSubjectId()
+                                )
+                        );
+
+        if (!assignedToOffering) {
+            throw new IllegalArgumentException(
+                    "Subject is not assigned to the student's semester offering"
+            );
+        }
     }
 }

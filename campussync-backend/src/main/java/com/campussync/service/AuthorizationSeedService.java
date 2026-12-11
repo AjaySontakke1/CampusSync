@@ -352,6 +352,12 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_FORM_REVIEW",
                         "Review Exam Forms", "EXAMINATION",
                         "Approve or reject examination forms"),
+                new PermissionDefinition("EXAM_SUBJECT_CORRECT",
+                        "Correct Examination Subjects", "EXAMINATION",
+                        "Add, remove and change examination form subjects"),
+                new PermissionDefinition("EXAM_SUBJECT_HISTORY_VIEW",
+                        "View Examination Subject Correction History", "EXAMINATION",
+                        "View examination form subject correction history"),
 
                 // Notices
                 new PermissionDefinition("NOTICE_CREATE", "Create Notice",
@@ -606,6 +612,7 @@ public class AuthorizationSeedService {
                 "EXAM_FORM_VIEW",
                 "EXAM_FORM_REVIEW",
                 "EXAM_SESSION_VIEW",
+                "EXAM_SUBJECT_HISTORY_VIEW",
                 "NOTICE_VIEW",
                 "NOTICE_PUBLISH",
                 "SEMESTER_OFFERING_VIEW",
@@ -681,13 +688,17 @@ public class AuthorizationSeedService {
                 "EXAM_SESSION_MANAGE",
                 "EXAM_SESSION_VIEW",
                 "EXAM_FORM_VIEW",
-                "EXAM_FORM_REVIEW"
+                "EXAM_FORM_REVIEW",
+                "EXAM_SUBJECT_CORRECT",
+                "EXAM_SUBJECT_HISTORY_VIEW"
         ));
 
         // EXAM STAFF
         mappings.put("EXAM_STAFF", List.of(
                 "EXAM_SESSION_VIEW",
-                "EXAM_FORM_VIEW"
+                "EXAM_FORM_VIEW",
+                "EXAM_SUBJECT_CORRECT",
+                "EXAM_SUBJECT_HISTORY_VIEW"
         ));
 
         // DEPARTMENT ADMIN
