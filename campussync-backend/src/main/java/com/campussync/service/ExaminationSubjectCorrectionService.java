@@ -5,6 +5,7 @@ import com.campussync.entity.*;
 import com.campussync.enums.ExaminationFormStatus;
 import com.campussync.enums.ExaminationSubjectAuditAction;
 import com.campussync.enums.ExaminationSubjectCategory;
+import com.campussync.enums.ResultStatus;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.*;
 
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -28,6 +30,7 @@ public class ExaminationSubjectCorrectionService {
     private final CourseEnrollmentRepository courseEnrollmentRepository;
     private final SemesterOfferingRepository semesterOfferingRepository;
     private final SemesterSubjectAssignmentRepository semesterSubjectAssignmentRepository;
+    private final ExamResultRepository examResultRepository;
 
     // 1. Add a subject to a submitted examination form.
     @Transactional
@@ -53,7 +56,7 @@ public class ExaminationSubjectCorrectionService {
                         new ResourceNotFoundException("Subject not found")
                 );
 
-        validateSubjectEligibility(form, subject);
+        validateSubjectEligibility(form, subject, category);
 
         User staff = getStaff(staffEmail);
 
@@ -313,34 +316,50 @@ public class ExaminationSubjectCorrectionService {
         auditRepository.save(audit);
     }
 
-    // Validate that the subject is active and eligible for the student's offering/session.
+    // Validate that the subject is active, belongs to the student's course,
+    // and satisfies category-specific (REGULAR or BACKLOG) eligibility rules.
     private void validateSubjectEligibility(
             ExaminationForm form,
-            Subject subject) {
+            Subject subject,
+            ExaminationSubjectCategory category) {
 
-        ExaminationSession session = form.getExaminationSession();
-
-        // 1. The subject must be active.
         if (!subject.isActive()) {
             throw new IllegalArgumentException(
                     "Inactive subjects cannot be added to an examination form"
             );
         }
 
-        // 2. The subject must belong to the examination session's semester.
+        ExaminationSession session = form.getExaminationSession();
+        CourseEnrollment enrollment =
+                getActiveSessionEnrollment(form.getStudent(), session);
+
         if (!Objects.equals(
-                subject.getSemester().getSemesterId(),
-                session.getSemester().getSemesterId())) {
+                subject.getSemester().getCourse().getCourseId(),
+                enrollment.getCourse().getCourseId())) {
 
             throw new IllegalArgumentException(
-                    "Subject does not belong to the examination session semester"
+                    "Subject does not belong to the student's course"
             );
         }
 
-        // 3. Find the student's active enrollment for this session.
+        if (category == ExaminationSubjectCategory.REGULAR) {
+            validateRegularSubject(session, enrollment, subject);
+        } else if (category == ExaminationSubjectCategory.BACKLOG) {
+            validateBacklogSubject(form.getStudent(), session, enrollment, subject);
+        } else {
+            throw new IllegalArgumentException(
+                    "Unsupported subject category"
+            );
+        }
+    }
+
+    private CourseEnrollment getActiveSessionEnrollment(
+            Student student,
+            ExaminationSession session) {
+
         List<CourseEnrollment> matchingEnrollments =
                 courseEnrollmentRepository
-                        .findAllByStudentAndActiveTrue(form.getStudent())
+                        .findAllByStudentAndActiveTrue(student)
                         .stream()
                         .filter(enrollment ->
                                 Objects.equals(
@@ -367,9 +386,23 @@ public class ExaminationSubjectCorrectionService {
             );
         }
 
-        CourseEnrollment enrollment = matchingEnrollments.get(0);
+        return matchingEnrollments.get(0);
+    }
 
-        // 4. Get the semester offering associated with the enrollment.
+    private void validateRegularSubject(
+            ExaminationSession session,
+            CourseEnrollment enrollment,
+            Subject subject) {
+
+        if (!Objects.equals(
+                subject.getSemester().getSemesterId(),
+                session.getSemester().getSemesterId())) {
+
+            throw new IllegalArgumentException(
+                    "Subject does not belong to the examination session semester"
+            );
+        }
+
         SemesterOffering offering = enrollment.getSemesterOffering();
 
         if (offering == null) {
@@ -385,7 +418,6 @@ public class ExaminationSubjectCorrectionService {
                     );
         }
 
-        // 5. Verify that the offering matches the student's enrollment.
         if (!Objects.equals(
                 offering.getSemester().getSemesterId(),
                 session.getSemester().getSemesterId())
@@ -399,7 +431,6 @@ public class ExaminationSubjectCorrectionService {
             );
         }
 
-        // 6. Verify that the subject is assigned to this semester offering.
         boolean assignedToOffering =
                 semesterSubjectAssignmentRepository
                         .findBySemesterOfferingAndActiveTrue(offering)
@@ -414,6 +445,60 @@ public class ExaminationSubjectCorrectionService {
         if (!assignedToOffering) {
             throw new IllegalArgumentException(
                     "Subject is not assigned to the student's semester offering"
+            );
+        }
+    }
+
+    private void validateBacklogSubject(
+            Student student,
+            ExaminationSession session,
+            CourseEnrollment enrollment,
+            Subject subject) {
+
+        if (subject.getSemester().getSemesterNumber()
+                >= session.getSemester().getSemesterNumber()) {
+
+            throw new IllegalArgumentException(
+                    "Backlog subject must belong to an earlier semester than the examination session"
+            );
+        }
+
+        Comparator<ExamResult> resultComparator =
+                Comparator.comparing(
+                        (ExamResult result) ->
+                                result.getExam().getExamDate()
+                )
+                .thenComparing(
+                        ExamResult::getPublishedAt,
+                        Comparator.nullsFirst(Comparator.naturalOrder())
+                )
+                .thenComparing(
+                        ExamResult::getResultId,
+                        Comparator.nullsFirst(Comparator.naturalOrder())
+                );
+
+        ExamResult latestPublishedResult =
+                examResultRepository.findByStudentAndPublishedTrue(student)
+                        .stream()
+                        .filter(result ->
+                                Objects.equals(
+                                        result.getExam().getCourse().getCourseId(),
+                                        enrollment.getCourse().getCourseId()
+                                )
+                                &&
+                                Objects.equals(
+                                        result.getExam().getSubject().getSubjectId(),
+                                        subject.getSubjectId()
+                                )
+                        )
+                        .max(resultComparator)
+                        .orElse(null);
+
+        if (latestPublishedResult != null
+                && latestPublishedResult.getStatus() == ResultStatus.PASS) {
+
+            throw new IllegalArgumentException(
+                    "Subject is already passed and cannot be added as a backlog"
             );
         }
     }
