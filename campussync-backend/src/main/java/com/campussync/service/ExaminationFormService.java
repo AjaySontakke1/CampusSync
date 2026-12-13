@@ -35,6 +35,7 @@ public class ExaminationFormService {
     private final ExaminationSessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final ExaminationSubjectGenerationService subjectGenerationService;
+    private final ExamFeeCalculationService examFeeCalculationService;
 
     @Transactional
     public ExaminationFormResponseDTO submitForm(
@@ -52,7 +53,10 @@ public class ExaminationFormService {
                 sessionService.validateSessionForSubmission(
                         request.getExaminationSessionId());
 
-        // 3. Check fee eligibility
+        // 3. Require active examination fee configuration before form submission
+        examFeeCalculationService.requireActiveFeeStructure(session);
+
+        // 4. Check fee eligibility
         ExamFeeEligibilityResponseDTO eligibility =
                 eligibilityService.checkEligibility(email);
 
@@ -61,7 +65,7 @@ public class ExaminationFormService {
                     eligibility.getMessage());
         }
 
-        // 4. Prevent duplicate submission
+        // 5. Prevent duplicate submission
         boolean alreadySubmitted =
                 formRepository.existsByStudentAndExaminationSession(
                         student, session);
@@ -71,7 +75,7 @@ public class ExaminationFormService {
                     "Examination form already submitted");
         }
 
-        // 5. Create examination form
+        // 6. Create examination form
         ExaminationForm form = ExaminationForm.builder()
                 .student(student)
                 .examinationSession(session)
@@ -79,13 +83,16 @@ public class ExaminationFormService {
                 .status(ExaminationFormStatus.SUBMITTED)
                 .build();
 
-        // 6. Save form
+        // 7. Save form
         form = formRepository.save(form);
 
-        // 7. Generate regular and backlog subjects
+        // 8. Generate regular and backlog subjects
         subjectGenerationService.generateSubjects(form, student);
 
-        // 8. Return response
+        // 9. Calculate and persist initial examination fee
+        examFeeCalculationService.generateExamFee(form);
+
+        // 10. Return response
         return mapToResponse(form);
     }
 

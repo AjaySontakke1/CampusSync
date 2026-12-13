@@ -30,6 +30,7 @@ public class ExaminationSubjectCorrectionService {
     private final SemesterOfferingRepository semesterOfferingRepository;
     private final SemesterSubjectAssignmentRepository semesterSubjectAssignmentRepository;
     private final ExamResultRepository examResultRepository;
+    private final ExamFeeCalculationService examFeeCalculationService;
 
     // 1. Add a subject to a submitted examination form.
     @Transactional
@@ -93,6 +94,8 @@ public class ExaminationSubjectCorrectionService {
                 staff
         );
 
+        recalculateUnpaidFormFee(form);
+
         return formSubject.getFormSubjectId();
     }
 
@@ -132,6 +135,8 @@ public class ExaminationSubjectCorrectionService {
         );
 
         formSubjectRepository.delete(formSubject);
+
+        recalculateUnpaidFormFee(form);
     }
 
     // 3. Change a subject from Regular to Backlog or vice versa.
@@ -187,6 +192,13 @@ public class ExaminationSubjectCorrectionService {
                 reason,
                 staff
         );
+
+        recalculateUnpaidFormFee(form);
+    }
+
+    private void recalculateUnpaidFormFee(ExaminationForm form) {
+        formSubjectRepository.flush();
+        examFeeCalculationService.recalculateExamFee(form);
     }
 
     // 4. Retrieve correction audit history for an examination form.
