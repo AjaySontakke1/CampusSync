@@ -23,6 +23,21 @@ public class ExaminationSubjectGenerationService {
     private final SemesterSubjectAssignmentRepository semesterSubjectAssignmentRepository;
     private final ExaminationFormSubjectRepository formSubjectRepository;
 
+    public static final Comparator<ExamResult> LATEST_RESULT_COMPARATOR =
+            Comparator.comparing(
+                    (ExamResult result) ->
+                            result.getExam().getExamDate(),
+                    Comparator.nullsFirst(Comparator.naturalOrder())
+            )
+            .thenComparing(
+                    ExamResult::getPublishedAt,
+                    Comparator.nullsFirst(Comparator.naturalOrder())
+            )
+            .thenComparing(
+                    ExamResult::getResultId,
+                    Comparator.nullsFirst(Comparator.naturalOrder())
+            );
+
     private record SubjectSelection(
             Subject subject,
             ExaminationSubjectCategory category
@@ -154,22 +169,9 @@ public class ExaminationSubjectGenerationService {
         List<ExamResult> publishedResults =
                 examResultRepository.findByStudentAndPublishedTrue(student);
 
-        // 5. Identify the latest published result per subject.
+        // 5. Identify the latest published result per previous-semester subject
+        //    within the student's course (regardless of division or academic year).
         Map<Long, ExamResult> latestResultBySubject = new HashMap<>();
-
-        Comparator<ExamResult> resultComparator =
-                Comparator.comparing(
-                        (ExamResult result) ->
-                                result.getExam().getExamDate()
-                )
-                .thenComparing(
-                        ExamResult::getPublishedAt,
-                        Comparator.nullsFirst(Comparator.naturalOrder())
-                )
-                .thenComparing(
-                        ExamResult::getResultId,
-                        Comparator.nullsFirst(Comparator.naturalOrder())
-                );
 
         for (ExamResult result : publishedResults) {
 
@@ -182,19 +184,23 @@ public class ExaminationSubjectGenerationService {
                 continue;
             }
 
-            if (!Objects.equals(
-                    exam.getDivision(),
-                    enrollment.getDivision()
-            )) {
+            Subject examSubject = exam.getSubject();
+
+            if (!examSubject.isActive()) {
                 continue;
             }
 
-            Long subjectId = exam.getSubject().getSubjectId();
+            if (examSubject.getSemester().getSemesterNumber()
+                    >= session.getSemester().getSemesterNumber()) {
+                continue;
+            }
+
+            Long subjectId = examSubject.getSubjectId();
 
             ExamResult existing = latestResultBySubject.get(subjectId);
 
             if (existing == null ||
-                    resultComparator.compare(result, existing) > 0) {
+                    LATEST_RESULT_COMPARATOR.compare(result, existing) > 0) {
 
                 latestResultBySubject.put(subjectId, result);
             }

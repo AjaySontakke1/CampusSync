@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -463,20 +462,6 @@ public class ExaminationSubjectCorrectionService {
             );
         }
 
-        Comparator<ExamResult> resultComparator =
-                Comparator.comparing(
-                        (ExamResult result) ->
-                                result.getExam().getExamDate()
-                )
-                .thenComparing(
-                        ExamResult::getPublishedAt,
-                        Comparator.nullsFirst(Comparator.naturalOrder())
-                )
-                .thenComparing(
-                        ExamResult::getResultId,
-                        Comparator.nullsFirst(Comparator.naturalOrder())
-                );
-
         ExamResult latestPublishedResult =
                 examResultRepository.findByStudentAndPublishedTrue(student)
                         .stream()
@@ -491,7 +476,7 @@ public class ExaminationSubjectCorrectionService {
                                         subject.getSubjectId()
                                 )
                         )
-                        .max(resultComparator)
+                        .max(ExaminationSubjectGenerationService.LATEST_RESULT_COMPARATOR)
                         .orElse(null);
 
         if (latestPublishedResult != null
