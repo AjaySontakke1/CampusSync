@@ -16,6 +16,8 @@ import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
 import com.campussync.repository.UserRepository;
 import com.campussync.service.AuthorizationService;
+import com.campussync.service.ExamFeeCalculationService;
+import com.campussync.service.ExamPaymentService;
 import com.campussync.service.ExaminationFormService;
 import com.campussync.service.ExaminationSessionService;
 import com.campussync.service.FeeConcessionService;
@@ -63,6 +65,12 @@ class StudentControllerTest {
 
     @MockitoBean
     private ExaminationSessionService examinationSessionService;
+
+    @MockitoBean
+    private ExamFeeCalculationService examFeeCalculationService;
+
+    @MockitoBean
+    private ExamPaymentService examPaymentService;
 
     @MockitoBean
     private JwtService jwtService;

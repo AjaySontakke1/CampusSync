@@ -5,10 +5,14 @@ import com.campussync.dto.AssignmentProgressDTO;
 import com.campussync.dto.AttendanceResponseDTO;
 import com.campussync.dto.ExamResultResponseDTO;
 import com.campussync.dto.FeeResponseDTO;
+import com.campussync.dto.request.ExamPaymentInitiationRequestDTO;
 import com.campussync.dto.request.ExaminationFormRequestDTO;
 import com.campussync.dto.request.FeeConcessionRequestDTO;
 import com.campussync.dto.request.StudentAssignmentSubmissionRequestDTO;
 import com.campussync.dto.request.StudentLeaveRequestDTO;
+import com.campussync.dto.response.ExamFeeBreakdownResponseDTO;
+import com.campussync.dto.response.ExamPaymentHistoryResponseDTO;
+import com.campussync.dto.response.ExamPaymentResponseDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.dto.response.ExaminationSubjectPreviewDTO;
@@ -20,6 +24,8 @@ import com.campussync.dto.response.StudentProfileResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
+import com.campussync.service.ExamFeeCalculationService;
+import com.campussync.service.ExamPaymentService;
 import com.campussync.service.ExaminationFormService;
 import com.campussync.service.ExaminationSessionService;
 import com.campussync.service.FeeConcessionService;
@@ -46,16 +52,22 @@ public class StudentController {
     private final FeeConcessionService feeConcessionService;
     private final ExaminationFormService examinationFormService;
     private final ExaminationSessionService examinationSessionService;
+    private final ExamFeeCalculationService examFeeCalculationService;
+    private final ExamPaymentService examPaymentService;
 
     public StudentController(
             StudentService studentService,
             FeeConcessionService feeConcessionService,
             ExaminationFormService examinationFormService,
-            ExaminationSessionService examinationSessionService) {
+            ExaminationSessionService examinationSessionService,
+            ExamFeeCalculationService examFeeCalculationService,
+            ExamPaymentService examPaymentService) {
         this.studentService = studentService;
         this.feeConcessionService = feeConcessionService;
         this.examinationFormService = examinationFormService;
         this.examinationSessionService = examinationSessionService;
+        this.examFeeCalculationService = examFeeCalculationService;
+        this.examPaymentService = examPaymentService;
     }
 
     @GetMapping("/profile")
@@ -196,6 +208,52 @@ public class StudentController {
 
         return ResponseEntity.ok(
                 examinationFormService.getMyForms(
+                        authentication.getName()
+                )
+        );
+    }
+
+    @GetMapping("/exam-fees/{formId}")
+    @PreAuthorize("hasAuthority('EXAM_FORM_VIEW_OWN')")
+    public ResponseEntity<ExamFeeBreakdownResponseDTO> getMyExamFeeBreakdown(
+            @PathVariable Long formId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                examFeeCalculationService.getStudentFeeBreakdown(
+                        formId,
+                        authentication.getName()
+                )
+        );
+    }
+
+    @PostMapping("/exam-fees/{formId}/payments")
+    @PreAuthorize("hasAuthority('PAYMENT_INITIATE')")
+    public ResponseEntity<ExamPaymentResponseDTO> initiateExamPayment(
+            @PathVariable Long formId,
+            @Valid @RequestBody(required = false) ExamPaymentInitiationRequestDTO request,
+            Authentication authentication) {
+
+        ExamPaymentResponseDTO response =
+                examPaymentService.initiatePayment(
+                        formId,
+                        request,
+                        authentication.getName()
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+    @GetMapping("/exam-fees/{formId}/payments")
+    @PreAuthorize("hasAuthority('EXAM_FORM_VIEW_OWN')")
+    public ResponseEntity<List<ExamPaymentHistoryResponseDTO>> getMyExamPaymentHistory(
+            @PathVariable Long formId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                examPaymentService.getStudentPaymentHistory(
+                        formId,
                         authentication.getName()
                 )
         );
