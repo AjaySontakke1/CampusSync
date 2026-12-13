@@ -697,7 +697,6 @@ public class AuthorizationSeedService {
         mappings.put("EXAM_STAFF", List.of(
                 "EXAM_SESSION_VIEW",
                 "EXAM_FORM_VIEW",
-                "EXAM_SUBJECT_CORRECT",
                 "EXAM_SUBJECT_HISTORY_VIEW"
         ));
 

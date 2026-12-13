@@ -12,7 +12,6 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "examination_form_subject_audits")
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
