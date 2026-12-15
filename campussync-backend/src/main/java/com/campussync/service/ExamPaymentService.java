@@ -12,28 +12,50 @@ import com.campussync.enums.PaymentStatus;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.ExamFeeRepository;
 import com.campussync.repository.ExamPaymentRepository;
+
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Manages examination fee payment initiation attempts and student payment history.
- * Uses pessimistic locking on {@link ExamFee} to prevent concurrent pending/duplicate attempts.
+ * Manages examination fee payment initiation attempts
+ * and student payment history.
+ *
+ * Original examination fees are stored in INR.
+ * PayPal payment amounts are converted into USD using
+ * a configurable exchange rate.
  */
 @Service
 @RequiredArgsConstructor
 public class ExamPaymentService {
 
-    private static final String DEFAULT_GATEWAY = "RAZORPAY";
+    private static final String DEFAULT_GATEWAY = "PAYPAL";
+
+    private static final String ORIGINAL_CURRENCY = "INR";
+
+    private static final String GATEWAY_CURRENCY = "USD";
 
     private final ExamFeeRepository examFeeRepository;
+
     private final ExamPaymentRepository examPaymentRepository;
 
+    @Value("${paypal.inr-to-usd-rate}")
+    private BigDecimal inrToUsdRate;
+
+    /**
+     * Initiates an examination fee payment attempt.
+     *
+     * The original fee is retained in INR.
+     * A USD amount is calculated and stored as a snapshot.
+     */
     @Transactional
     public ExamPaymentResponseDTO initiatePayment(
             Long formId,
@@ -49,6 +71,7 @@ public class ExamPaymentService {
                 );
 
         ExaminationForm form = examFee.getExaminationForm();
+
         validateStudentOwnership(form, studentEmail);
 
         if (form.getStatus() != ExaminationFormStatus.SUBMITTED) {
@@ -60,12 +83,17 @@ public class ExamPaymentService {
         if (examFee.getStatus() == ExamFeeStatus.PAID
                 || examPaymentRepository.existsByExamFeeAndStatus(
                         examFee, PaymentStatus.SUCCESS)) {
+
             throw new IllegalStateException(
                     "Examination fee has already been paid"
             );
         }
 
-        if (examFee.getTotalAmount().compareTo(BigDecimal.ZERO) <= 0) {
+        BigDecimal originalAmount = examFee.getTotalAmount();
+
+        if (originalAmount == null
+                || originalAmount.compareTo(BigDecimal.ZERO) <= 0) {
+
             throw new IllegalStateException(
                     "No payable examination fee amount due"
             );
@@ -73,8 +101,25 @@ public class ExamPaymentService {
 
         if (examPaymentRepository.existsByExamFeeAndStatus(
                 examFee, PaymentStatus.PENDING)) {
+
             throw new IllegalStateException(
                     "A pending payment attempt already exists for this examination form"
+            );
+        }
+
+        validateExchangeRate();
+
+        // Convert INR into USD using the configured exchange rate.
+        // Example: 650 / 92 = 7.0652..., rounded to 7.07.
+        BigDecimal gatewayAmount = originalAmount.divide(
+                inrToUsdRate,
+                2,
+                RoundingMode.HALF_UP
+        );
+
+        if (gatewayAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalStateException(
+                    "Converted PayPal amount must be greater than zero"
             );
         }
 
@@ -88,15 +133,40 @@ public class ExamPaymentService {
                 .examFee(examFee)
                 .transactionReference(generateTransactionReference())
                 .gatewayName(DEFAULT_GATEWAY)
-                .amount(examFee.getTotalAmount())
+                // Original examination fee snapshot
+                .amount(originalAmount)
+                .originalCurrency(ORIGINAL_CURRENCY)
+                // Exchange rate snapshot
+                .exchangeRate(inrToUsdRate)
+                // Converted PayPal amount snapshot
+                .gatewayAmount(gatewayAmount)
+                .gatewayCurrency(GATEWAY_CURRENCY)
                 .paymentMethod(paymentMethod)
                 .status(PaymentStatus.PENDING)
                 .build();
 
         ExamPayment saved = examPaymentRepository.save(payment);
+
         return mapToResponse(saved);
     }
 
+    /**
+     * Validates the configured INR-to-USD exchange rate.
+     */
+    private void validateExchangeRate() {
+
+        if (inrToUsdRate == null
+                || inrToUsdRate.compareTo(BigDecimal.ZERO) <= 0) {
+
+            throw new IllegalStateException(
+                    "PayPal INR-to-USD exchange rate must be greater than zero"
+            );
+        }
+    }
+
+    /**
+     * Returns payment history for the authenticated student.
+     */
     @Transactional(readOnly = true)
     public List<ExamPaymentHistoryResponseDTO> getStudentPaymentHistory(
             Long formId,
@@ -110,7 +180,10 @@ public class ExamPaymentService {
                         )
                 );
 
-        validateStudentOwnership(examFee.getExaminationForm(), studentEmail);
+        validateStudentOwnership(
+                examFee.getExaminationForm(),
+                studentEmail
+        );
 
         return examPaymentRepository
                 .findByExamFeeOrderByInitiatedAtDesc(examFee)
@@ -119,6 +192,9 @@ public class ExamPaymentService {
                 .toList();
     }
 
+    /**
+     * Ensures students can access only their own examination payments.
+     */
     private void validateStudentOwnership(
             ExaminationForm form,
             String studentEmail) {
@@ -126,26 +202,40 @@ public class ExamPaymentService {
         if (form.getStudent() == null
                 || form.getStudent().getUser() == null
                 || !form.getStudent().getUser().getEmail().equals(studentEmail)) {
+
             throw new AccessDeniedException(
                     "You can only access examination payments for your own forms"
             );
         }
     }
 
+    /**
+     * Generates a unique internal transaction reference.
+     */
     private String generateTransactionReference() {
+
         return "EXAMPAY-"
                 + UUID.randomUUID().toString()
-                        .replace("-", "")
-                        .substring(0, 16)
-                        .toUpperCase();
+                .replace("-", "")
+                .substring(0, 16)
+                .toUpperCase();
     }
 
+    /**
+     * Maps payment information to the existing response DTO.
+     *
+     * The existing amount field continues to represent INR.
+     */
     private ExamPaymentResponseDTO mapToResponse(ExamPayment payment) {
+
         ExamFee examFee = payment.getExamFee();
+
         return ExamPaymentResponseDTO.builder()
                 .examPaymentId(payment.getExamPaymentId())
                 .examFeeId(examFee.getExamFeeId())
-                .examinationFormId(examFee.getExaminationForm().getExaminationFormId())
+                .examinationFormId(
+                        examFee.getExaminationForm().getExaminationFormId()
+                )
                 .transactionReference(payment.getTransactionReference())
                 .gatewayName(payment.getGatewayName())
                 .gatewayOrderId(payment.getGatewayOrderId())
@@ -159,7 +249,12 @@ public class ExamPaymentService {
                 .build();
     }
 
-    private ExamPaymentHistoryResponseDTO mapToHistoryResponse(ExamPayment payment) {
+    /**
+     * Maps payment information to the student's payment history.
+     */
+    private ExamPaymentHistoryResponseDTO mapToHistoryResponse(
+            ExamPayment payment) {
+
         return ExamPaymentHistoryResponseDTO.builder()
                 .examPaymentId(payment.getExamPaymentId())
                 .transactionReference(payment.getTransactionReference())
