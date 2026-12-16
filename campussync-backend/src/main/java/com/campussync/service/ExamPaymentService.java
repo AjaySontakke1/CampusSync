@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -188,16 +189,27 @@ public class ExamPaymentService {
 
             return mapToResponse(savedPayment, approvalUrl);
 
+        } catch (RestClientResponseException exception) {
+
+            int statusCode = exception.getStatusCode().value();
+
+            if (statusCode >= 400 && statusCode < 500) {
+
+                savedPayment = examPaymentPersistenceService.markPaymentFailed(
+                        savedPayment.getExamPaymentId(),
+                        truncateFailureReason(exception.getMessage())
+                );
+
+                return mapToResponse(savedPayment, null);
+            }
+
+            // Server errors and uncertain outcomes remain PENDING.
+            return mapToResponse(savedPayment, null);
+
         } catch (RestClientException | IllegalStateException exception) {
 
-            // Preserve failed attempts so students can retry.
-            savedPayment.setStatus(PaymentStatus.FAILED);
-            savedPayment.setFailureReason(
-                    truncateFailureReason(exception.getMessage())
-            );
-
-            examPaymentRepository.save(savedPayment);
-
+            // Network errors, timeouts and uncertain responses
+            // must not automatically be marked FAILED.
             return mapToResponse(savedPayment, null);
         }
     }
