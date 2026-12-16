@@ -13,8 +13,8 @@ public record PayPalOrderRequest(
         @JsonProperty("purchase_units")
         List<PurchaseUnit> purchaseUnits,
 
-        @JsonProperty("application_context")
-        ApplicationContext applicationContext
+        @JsonProperty("payment_source")
+        PaymentSource paymentSource
 
 ) {
 
@@ -41,7 +41,23 @@ public record PayPalOrderRequest(
     ) {
     }
 
-    public record ApplicationContext(
+    public record PaymentSource(
+
+            @JsonProperty("paypal")
+            PayPalPaymentSource paypal
+
+    ) {
+    }
+
+    public record PayPalPaymentSource(
+
+            @JsonProperty("experience_context")
+            ExperienceContext experienceContext
+
+    ) {
+    }
+
+    public record ExperienceContext(
 
             @JsonProperty("return_url")
             String returnUrl,

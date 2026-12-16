@@ -1,38 +1,40 @@
 package com.campussync.service;
 
+import com.campussync.dto.paypal.PayPalOrderRequest;
+import com.campussync.dto.paypal.PayPalOrderResponse;
 import com.campussync.dto.request.ExamPaymentInitiationRequestDTO;
 import com.campussync.dto.response.ExamPaymentHistoryResponseDTO;
 import com.campussync.dto.response.ExamPaymentResponseDTO;
+
 import com.campussync.entity.ExamFee;
 import com.campussync.entity.ExamPayment;
 import com.campussync.entity.ExaminationForm;
+
 import com.campussync.enums.ExamFeeStatus;
 import com.campussync.enums.ExaminationFormStatus;
 import com.campussync.enums.PaymentStatus;
+
 import com.campussync.exception.ResourceNotFoundException;
+
 import com.campussync.repository.ExamFeeRepository;
 import com.campussync.repository.ExamPaymentRepository;
 
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Manages examination fee payment initiation attempts
- * and student payment history.
- *
- * Original examination fees are stored in INR.
- * PayPal payment amounts are converted into USD using
- * a configurable exchange rate.
- */
 @Service
 @RequiredArgsConstructor
 public class ExamPaymentService {
@@ -47,14 +49,22 @@ public class ExamPaymentService {
 
     private final ExamPaymentRepository examPaymentRepository;
 
+    private final PayPalAuthService payPalAuthService;
+
+    private final RestClient paypalRestClient;
+
     @Value("${paypal.inr-to-usd-rate}")
     private BigDecimal inrToUsdRate;
 
+    @Value("${paypal.return-url}")
+    private String paypalReturnUrl;
+
+    @Value("${paypal.cancel-url}")
+    private String paypalCancelUrl;
+
     /**
-     * Initiates an examination fee payment attempt.
-     *
-     * The original fee is retained in INR.
-     * A USD amount is calculated and stored as a snapshot.
+     * Initiates examination fee payment and creates
+     * a PayPal Sandbox order.
      */
     @Transactional
     public ExamPaymentResponseDTO initiatePayment(
@@ -89,6 +99,14 @@ public class ExamPaymentService {
             );
         }
 
+        if (examPaymentRepository.existsByExamFeeAndStatus(
+                examFee, PaymentStatus.PENDING)) {
+
+            throw new IllegalStateException(
+                    "A pending payment attempt already exists for this examination form"
+            );
+        }
+
         BigDecimal originalAmount = examFee.getTotalAmount();
 
         if (originalAmount == null
@@ -99,18 +117,8 @@ public class ExamPaymentService {
             );
         }
 
-        if (examPaymentRepository.existsByExamFeeAndStatus(
-                examFee, PaymentStatus.PENDING)) {
-
-            throw new IllegalStateException(
-                    "A pending payment attempt already exists for this examination form"
-            );
-        }
-
         validateExchangeRate();
 
-        // Convert INR into USD using the configured exchange rate.
-        // Example: 650 / 92 = 7.0652..., rounded to 7.07.
         BigDecimal gatewayAmount = originalAmount.divide(
                 inrToUsdRate,
                 2,
@@ -129,30 +137,120 @@ public class ExamPaymentService {
                 ? request.getPaymentMethod().trim().toUpperCase()
                 : DEFAULT_GATEWAY;
 
+        // Step 1: Create internal payment record.
         ExamPayment payment = ExamPayment.builder()
                 .examFee(examFee)
                 .transactionReference(generateTransactionReference())
                 .gatewayName(DEFAULT_GATEWAY)
-                // Original examination fee snapshot
                 .amount(originalAmount)
                 .originalCurrency(ORIGINAL_CURRENCY)
-                // Exchange rate snapshot
                 .exchangeRate(inrToUsdRate)
-                // Converted PayPal amount snapshot
                 .gatewayAmount(gatewayAmount)
                 .gatewayCurrency(GATEWAY_CURRENCY)
                 .paymentMethod(paymentMethod)
                 .status(PaymentStatus.PENDING)
                 .build();
 
-        ExamPayment saved = examPaymentRepository.save(payment);
+        ExamPayment savedPayment = examPaymentRepository.save(payment);
 
-        return mapToResponse(saved);
+        // Step 2: Create PayPal order.
+        try {
+
+            PayPalOrderResponse paypalOrder =
+                    createPayPalOrder(savedPayment);
+
+            // Step 3: Validate PayPal response.
+            if (paypalOrder == null
+                    || paypalOrder.id() == null
+                    || paypalOrder.id().isBlank()) {
+
+                throw new IllegalStateException(
+                        "PayPal did not return a valid order ID"
+                );
+            }
+
+            String approvalUrl = paypalOrder.getApprovalUrl();
+
+            if (approvalUrl == null || approvalUrl.isBlank()) {
+
+                throw new IllegalStateException(
+                        "PayPal approval URL was not returned"
+                );
+            }
+
+            // Step 4: Save PayPal order ID.
+            savedPayment.setGatewayOrderId(paypalOrder.id());
+            savedPayment = examPaymentRepository.save(savedPayment);
+
+            return mapToResponse(savedPayment, approvalUrl);
+
+        } catch (RestClientException | IllegalStateException exception) {
+
+            // Preserve failed attempts so students can retry.
+            savedPayment.setStatus(PaymentStatus.FAILED);
+            savedPayment.setFailureReason(
+                    truncateFailureReason(exception.getMessage())
+            );
+
+            examPaymentRepository.save(savedPayment);
+
+            return mapToResponse(savedPayment, null);
+        }
     }
 
     /**
-     * Validates the configured INR-to-USD exchange rate.
+     * Creates a PayPal Sandbox checkout order.
      */
+    private PayPalOrderResponse createPayPalOrder(
+            ExamPayment payment) {
+
+        // Step 1: Generate OAuth access token.
+        String accessToken = payPalAuthService.generateAccessToken();
+
+        // Step 2: Prepare PayPal order request.
+        PayPalOrderRequest orderRequest = new PayPalOrderRequest(
+                "CAPTURE",
+                List.of(
+                        new PayPalOrderRequest.PurchaseUnit(
+                                payment.getTransactionReference(),
+                                String.valueOf(payment.getExamPaymentId()),
+                                new PayPalOrderRequest.Amount(
+                                        payment.getGatewayCurrency(),
+                                        payment.getGatewayAmount()
+                                                .setScale(2, RoundingMode.HALF_UP)
+                                                .toPlainString()
+                                )
+                        )
+                ),
+                new PayPalOrderRequest.PaymentSource(
+                        new PayPalOrderRequest.PayPalPaymentSource(
+                                new PayPalOrderRequest.ExperienceContext(
+                                        paypalReturnUrl,
+                                        paypalCancelUrl,
+                                        "PAY_NOW"
+                                )
+                        )
+                )
+        );
+
+        // Step 3: Send order creation request to PayPal.
+        return paypalRestClient
+                .post()
+                .uri("/v2/checkout/orders")
+                .headers(headers -> {
+                    headers.setBearerAuth(accessToken);
+                    // Idempotency key for this specific payment attempt.
+                    headers.set(
+                            "PayPal-Request-Id",
+                            payment.getTransactionReference()
+                    );
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(orderRequest)
+                .retrieve()
+                .body(PayPalOrderResponse.class);
+    }
+
     private void validateExchangeRate() {
 
         if (inrToUsdRate == null
@@ -164,9 +262,17 @@ public class ExamPaymentService {
         }
     }
 
-    /**
-     * Returns payment history for the authenticated student.
-     */
+    private String truncateFailureReason(String reason) {
+
+        if (reason == null || reason.isBlank()) {
+            return "Unable to create PayPal order";
+        }
+
+        return reason.length() > 500
+                ? reason.substring(0, 500)
+                : reason;
+    }
+
     @Transactional(readOnly = true)
     public List<ExamPaymentHistoryResponseDTO> getStudentPaymentHistory(
             Long formId,
@@ -192,9 +298,6 @@ public class ExamPaymentService {
                 .toList();
     }
 
-    /**
-     * Ensures students can access only their own examination payments.
-     */
     private void validateStudentOwnership(
             ExaminationForm form,
             String studentEmail) {
@@ -209,9 +312,6 @@ public class ExamPaymentService {
         }
     }
 
-    /**
-     * Generates a unique internal transaction reference.
-     */
     private String generateTransactionReference() {
 
         return "EXAMPAY-"
@@ -221,12 +321,9 @@ public class ExamPaymentService {
                 .toUpperCase();
     }
 
-    /**
-     * Maps payment information to the existing response DTO.
-     *
-     * The existing amount field continues to represent INR.
-     */
-    private ExamPaymentResponseDTO mapToResponse(ExamPayment payment) {
+    private ExamPaymentResponseDTO mapToResponse(
+            ExamPayment payment,
+            String approvalUrl) {
 
         ExamFee examFee = payment.getExamFee();
 
@@ -241,6 +338,11 @@ public class ExamPaymentService {
                 .gatewayOrderId(payment.getGatewayOrderId())
                 .gatewayTransactionId(payment.getGatewayTransactionId())
                 .amount(payment.getAmount())
+                .originalCurrency(payment.getOriginalCurrency())
+                .exchangeRate(payment.getExchangeRate())
+                .gatewayAmount(payment.getGatewayAmount())
+                .gatewayCurrency(payment.getGatewayCurrency())
+                .approvalUrl(approvalUrl)
                 .paymentMethod(payment.getPaymentMethod())
                 .status(payment.getStatus())
                 .initiatedAt(payment.getInitiatedAt())
@@ -249,9 +351,6 @@ public class ExamPaymentService {
                 .build();
     }
 
-    /**
-     * Maps payment information to the student's payment history.
-     */
     private ExamPaymentHistoryResponseDTO mapToHistoryResponse(
             ExamPayment payment) {
 

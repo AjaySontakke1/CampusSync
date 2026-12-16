@@ -1,14 +1,12 @@
 package com.campussync.dto.response;
 
 import com.campussync.enums.PaymentStatus;
+
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * Response returned when an examination fee payment attempt is initiated or queried.
- */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -30,7 +28,20 @@ public class ExamPaymentResponseDTO {
 
     private String gatewayTransactionId;
 
+    // Original examination fee
     private BigDecimal amount;
+
+    private String originalCurrency;
+
+    // PayPal conversion snapshot
+    private BigDecimal exchangeRate;
+
+    private BigDecimal gatewayAmount;
+
+    private String gatewayCurrency;
+
+    // PayPal approval URL
+    private String approvalUrl;
 
     private String paymentMethod;
 
