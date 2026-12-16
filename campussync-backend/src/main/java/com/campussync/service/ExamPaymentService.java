@@ -101,11 +101,23 @@ public class ExamPaymentService {
             );
         }
 
-        if (examPaymentRepository.existsByExamFeeAndStatus(
-                examFee, PaymentStatus.PENDING)) {
+        ExamPayment existingPayment = examPaymentRepository
+                .findFirstByExamFeeAndStatusOrderByInitiatedAtDesc(
+                        examFee,
+                        PaymentStatus.PENDING
+                )
+                .orElse(null);
+
+        if (existingPayment != null) {
+
+            if (existingPayment.getGatewayOrderId() != null
+                    && !existingPayment.getGatewayOrderId().isBlank()) {
+
+                return mapToResponse(existingPayment, null);
+            }
 
             throw new IllegalStateException(
-                    "A pending payment attempt already exists for this examination form"
+                    "Your previous payment is still being processed. Please try again later."
             );
         }
 

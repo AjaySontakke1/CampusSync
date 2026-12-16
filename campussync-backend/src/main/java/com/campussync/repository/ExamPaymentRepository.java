@@ -16,6 +16,11 @@ public interface ExamPaymentRepository extends JpaRepository<ExamPayment, Long> 
 
     boolean existsByExamFeeAndStatus(ExamFee examFee, PaymentStatus status);
 
+    Optional<ExamPayment> findFirstByExamFeeAndStatusOrderByInitiatedAtDesc(
+            ExamFee examFee,
+            PaymentStatus status
+    );
+
     Optional<ExamPayment> findByTransactionReference(String transactionReference);
 
     Optional<ExamPayment> findByGatewayOrderId(String gatewayOrderId);
