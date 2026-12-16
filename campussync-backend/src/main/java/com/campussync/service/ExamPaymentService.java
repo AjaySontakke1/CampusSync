@@ -279,6 +279,21 @@ public class ExamPaymentService {
                 .body(PayPalOrderResponse.class);
     }
 
+    /**
+     * Retrieves an existing PayPal order.
+     */
+    private PayPalOrderResponse getPayPalOrder(String orderId) {
+
+        String accessToken = payPalAuthService.generateAccessToken();
+
+        return paypalRestClient
+                .get()
+                .uri("/v2/checkout/orders/{orderId}", orderId)
+                .headers(headers -> headers.setBearerAuth(accessToken))
+                .retrieve()
+                .body(PayPalOrderResponse.class);
+    }
+
     private void validateExchangeRate() {
 
         if (inrToUsdRate == null

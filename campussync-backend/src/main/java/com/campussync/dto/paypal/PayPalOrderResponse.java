@@ -34,7 +34,10 @@ public record PayPalOrderResponse(
         }
 
         return links.stream()
-                .filter(link -> "approve".equals(link.rel()))
+                .filter(link ->
+                        "approve".equals(link.rel())
+                        || "payer-action".equals(link.rel())
+                )
                 .map(Link::href)
                 .findFirst()
                 .orElse(null);
