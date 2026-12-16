@@ -49,6 +49,8 @@ public class ExamPaymentService {
 
     private final ExamPaymentRepository examPaymentRepository;
 
+    private final ExamPaymentPersistenceService examPaymentPersistenceService;
+
     private final PayPalAuthService payPalAuthService;
 
     private final RestClient paypalRestClient;
@@ -66,7 +68,6 @@ public class ExamPaymentService {
      * Initiates examination fee payment and creates
      * a PayPal Sandbox order.
      */
-    @Transactional
     public ExamPaymentResponseDTO initiatePayment(
             Long formId,
             ExamPaymentInitiationRequestDTO request,
@@ -151,7 +152,8 @@ public class ExamPaymentService {
                 .status(PaymentStatus.PENDING)
                 .build();
 
-        ExamPayment savedPayment = examPaymentRepository.save(payment);
+        ExamPayment savedPayment =
+                examPaymentPersistenceService.savePendingPayment(payment);
 
         // Step 2: Create PayPal order.
         try {
@@ -179,8 +181,10 @@ public class ExamPaymentService {
             }
 
             // Step 4: Save PayPal order ID.
-            savedPayment.setGatewayOrderId(paypalOrder.id());
-            savedPayment = examPaymentRepository.save(savedPayment);
+            savedPayment = examPaymentPersistenceService.updateGatewayOrder(
+                    savedPayment.getExamPaymentId(),
+                    paypalOrder.id()
+            );
 
             return mapToResponse(savedPayment, approvalUrl);
 
