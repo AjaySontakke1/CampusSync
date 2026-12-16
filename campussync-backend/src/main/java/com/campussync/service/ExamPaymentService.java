@@ -110,15 +110,69 @@ public class ExamPaymentService {
 
         if (existingPayment != null) {
 
-            if (existingPayment.getGatewayOrderId() != null
-                    && !existingPayment.getGatewayOrderId().isBlank()) {
+            String existingOrderId = existingPayment.getGatewayOrderId();
 
+            // Previous attempt has no PayPal order ID.
+            if (existingOrderId == null || existingOrderId.isBlank()) {
                 return mapToResponse(existingPayment, null);
             }
 
-            throw new IllegalStateException(
-                    "Your previous payment is still being processed. Please try again later."
-            );
+            try {
+
+                // Retrieve the existing PayPal order.
+                PayPalOrderResponse paypalOrder =
+                        getPayPalOrder(existingOrderId);
+
+                if (paypalOrder == null
+                        || !existingOrderId.equals(paypalOrder.id())) {
+
+                    return mapToResponse(existingPayment, null);
+                }
+
+                String paypalStatus = paypalOrder.status();
+
+                // Order is waiting for student approval.
+                if ("CREATED".equalsIgnoreCase(paypalStatus)
+                        || "PAYER_ACTION_REQUIRED".equalsIgnoreCase(paypalStatus)) {
+
+                    String approvalUrl = paypalOrder.getApprovalUrl();
+
+                    return mapToResponse(existingPayment, approvalUrl);
+                }
+
+                // Student has approved the order.
+                // Capture implementation will handle this later.
+                if ("APPROVED".equalsIgnoreCase(paypalStatus)) {
+                    return mapToResponse(existingPayment, null);
+                }
+
+                // PayPal reports the order as completed.
+                // Do not mark our payment SUCCESS without capture verification.
+                if ("COMPLETED".equalsIgnoreCase(paypalStatus)) {
+                    return mapToResponse(existingPayment, null);
+                }
+
+                // PayPal order was voided.
+                if ("VOIDED".equalsIgnoreCase(paypalStatus)) {
+
+                    examPaymentPersistenceService.markPaymentFailed(
+                            existingPayment.getExamPaymentId(),
+                            "Previous PayPal order was voided"
+                    );
+
+                    // Continue below and create a new payment attempt.
+                } else {
+
+                    // Unknown status: preserve PENDING.
+                    return mapToResponse(existingPayment, null);
+                }
+
+            } catch (RestClientException exception) {
+
+                // PayPal could not be reached.
+                // Preserve the existing payment to prevent duplicates.
+                return mapToResponse(existingPayment, null);
+            }
         }
 
         BigDecimal originalAmount = examFee.getTotalAmount();
