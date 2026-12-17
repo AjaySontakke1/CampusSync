@@ -3,6 +3,7 @@ package com.campussync.repository;
 import com.campussync.entity.ExamFee;
 import com.campussync.entity.ExamPayment;
 import com.campussync.enums.PaymentStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -23,5 +24,11 @@ public interface ExamPaymentRepository extends JpaRepository<ExamPayment, Long> 
 
     Optional<ExamPayment> findByTransactionReference(String transactionReference);
 
+    @EntityGraph(attributePaths = {
+            "examFee",
+            "examFee.examinationForm",
+            "examFee.examinationForm.student",
+            "examFee.examinationForm.student.user"
+    })
     Optional<ExamPayment> findByGatewayOrderId(String gatewayOrderId);
 }

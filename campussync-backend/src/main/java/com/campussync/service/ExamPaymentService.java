@@ -373,6 +373,109 @@ public class ExamPaymentService {
     }
 
     /**
+     * Captures an approved PayPal order and updates
+     * the corresponding examination payment.
+     *
+     * The payment is marked SUCCESS only after
+     * successful PayPal capture validation.
+     */
+    public ExamPaymentResponseDTO capturePayment(
+            String orderId,
+            String studentEmail) {
+
+        if (orderId == null || orderId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "PayPal order ID cannot be empty"
+            );
+        }
+
+        // Step 1: Find the internal payment using PayPal order ID.
+        ExamPayment payment = examPaymentRepository
+                .findByGatewayOrderId(orderId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Payment not found for PayPal order: " + orderId
+                        )
+                );
+
+        // Step 2: Verify student ownership.
+        validateStudentOwnership(
+                payment.getExamFee().getExaminationForm(),
+                studentEmail
+        );
+
+        // Step 3: Handle an already successful payment.
+        if (payment.getStatus() == PaymentStatus.SUCCESS) {
+            return mapToResponse(payment, null);
+        }
+
+        // Step 4: Only pending payments can be captured.
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only pending payments can be captured"
+            );
+        }
+
+        if (!orderId.equals(payment.getGatewayOrderId())) {
+            throw new IllegalStateException(
+                    "PayPal order does not match the payment record"
+            );
+        }
+
+        if (payment.getExamFee().getStatus() == ExamFeeStatus.PAID) {
+            throw new IllegalStateException(
+                    "Examination fee has already been paid"
+            );
+        }
+
+        try {
+
+            // Step 5: Verify the current PayPal order status.
+            PayPalOrderResponse paypalOrder = getPayPalOrder(orderId);
+
+            if (paypalOrder == null
+                    || !orderId.equals(paypalOrder.id())) {
+
+                throw new IllegalStateException(
+                        "PayPal order verification failed"
+                );
+            }
+
+            if (!"APPROVED".equalsIgnoreCase(paypalOrder.status())) {
+
+                throw new IllegalStateException(
+                        "PayPal order has not been approved by the student"
+                );
+            }
+
+            // Step 6: Capture the approved PayPal order.
+            PayPalCaptureResponse captureResponse =
+                    capturePayPalOrder(orderId);
+
+            // Step 7: Validate the capture response.
+            String captureId = validateCaptureResponse(
+                    payment,
+                    captureResponse
+            );
+
+            // Step 8: Update payment and examination fee transactionally.
+            ExamPayment successfulPayment =
+                    examPaymentPersistenceService.markPaymentSuccessful(
+                            payment.getExamPaymentId(),
+                            captureId
+                    );
+
+            return mapToResponse(successfulPayment, null);
+
+        } catch (RestClientException exception) {
+
+            // A timeout or gateway error may have an uncertain outcome.
+            // Preserve PENDING until reconciliation verifies the result.
+            return mapToResponse(payment, null);
+        }
+    }
+
+    /**
      * Validates the PayPal capture response against our saved payment.
      */
     private String validateCaptureResponse(
