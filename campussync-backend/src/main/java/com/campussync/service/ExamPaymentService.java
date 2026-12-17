@@ -1,5 +1,6 @@
 package com.campussync.service;
 
+import com.campussync.dto.paypal.PayPalCaptureResponse;
 import com.campussync.dto.paypal.PayPalOrderRequest;
 import com.campussync.dto.paypal.PayPalOrderResponse;
 import com.campussync.dto.request.ExamPaymentInitiationRequestDTO;
@@ -346,6 +347,28 @@ public class ExamPaymentService {
                 .headers(headers -> headers.setBearerAuth(accessToken))
                 .retrieve()
                 .body(PayPalOrderResponse.class);
+    }
+
+    /**
+     * Captures an approved PayPal Sandbox order.
+     *
+     * This method communicates with PayPal only.
+     * Database payment status updates are handled separately.
+     */
+    private PayPalCaptureResponse capturePayPalOrder(String orderId) {
+
+        String accessToken = payPalAuthService.generateAccessToken();
+
+        return paypalRestClient
+                .post()
+                .uri("/v2/checkout/orders/{orderId}/capture", orderId)
+                .headers(headers -> {
+                    headers.setBearerAuth(accessToken);
+                    headers.set("PayPal-Request-Id", "CAPTURE-" + orderId);
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(PayPalCaptureResponse.class);
     }
 
     private void validateExchangeRate() {
