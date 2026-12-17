@@ -379,6 +379,7 @@ public class ExamPaymentService {
      * The payment is marked SUCCESS only after
      * successful PayPal capture validation.
      */
+    @Transactional
     public ExamPaymentResponseDTO capturePayment(
             String orderId,
             String studentEmail) {
