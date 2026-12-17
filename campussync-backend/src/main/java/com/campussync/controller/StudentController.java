@@ -245,6 +245,21 @@ public class StudentController {
                 .body(response);
     }
 
+    @PostMapping("/exam-payments/{orderId}/capture")
+    @PreAuthorize("hasAuthority('PAYMENT_INITIATE')")
+    public ResponseEntity<ExamPaymentResponseDTO> captureExamPayment(
+            @PathVariable String orderId,
+            Authentication authentication) {
+
+        ExamPaymentResponseDTO response =
+                examPaymentService.capturePayment(
+                        orderId,
+                        authentication.getName()
+                );
+
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/exam-fees/{formId}/payments")
     @PreAuthorize("hasAuthority('EXAM_FORM_VIEW_OWN')")
     public ResponseEntity<List<ExamPaymentHistoryResponseDTO>> getMyExamPaymentHistory(
