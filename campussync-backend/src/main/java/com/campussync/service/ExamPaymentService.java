@@ -35,6 +35,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -369,6 +370,103 @@ public class ExamPaymentService {
                 .contentType(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .body(PayPalCaptureResponse.class);
+    }
+
+    /**
+     * Validates the PayPal capture response against our saved payment.
+     */
+    private String validateCaptureResponse(
+            ExamPayment payment,
+            PayPalCaptureResponse response) {
+
+        if (response == null) {
+            throw new IllegalStateException(
+                    "PayPal returned an empty capture response"
+            );
+        }
+
+        if (!Objects.equals(
+                payment.getGatewayOrderId(),
+                response.id())) {
+
+            throw new IllegalStateException(
+                    "PayPal order ID does not match the payment record"
+            );
+        }
+
+        if (!"COMPLETED".equalsIgnoreCase(response.status())) {
+            throw new IllegalStateException(
+                    "PayPal order is not completed"
+            );
+        }
+
+        if (response.purchase_units() == null
+                || response.purchase_units().isEmpty()) {
+
+            throw new IllegalStateException(
+                    "PayPal capture details are missing"
+            );
+        }
+
+        PayPalCaptureResponse.Payments payments =
+                response.purchase_units().get(0).payments();
+
+        if (payments == null
+                || payments.captures() == null
+                || payments.captures().isEmpty()) {
+
+            throw new IllegalStateException(
+                    "PayPal capture information is missing"
+            );
+        }
+
+        PayPalCaptureResponse.Capture capture =
+                payments.captures().get(0);
+
+        if (capture.id() == null || capture.id().isBlank()) {
+            throw new IllegalStateException(
+                    "PayPal capture ID is missing"
+            );
+        }
+
+        if (!"COMPLETED".equalsIgnoreCase(capture.status())) {
+            throw new IllegalStateException(
+                    "PayPal capture is not completed"
+            );
+        }
+
+        if (capture.amount() == null) {
+            throw new IllegalStateException(
+                    "PayPal capture amount is missing"
+            );
+        }
+
+        if (!Objects.equals(
+                payment.getGatewayCurrency(),
+                capture.amount().currency_code())) {
+
+            throw new IllegalStateException(
+                    "PayPal capture currency does not match"
+            );
+        }
+
+        BigDecimal capturedAmount;
+
+        try {
+            capturedAmount = new BigDecimal(capture.amount().value());
+        } catch (NumberFormatException | NullPointerException exception) {
+            throw new IllegalStateException(
+                    "PayPal returned an invalid capture amount"
+            );
+        }
+
+        if (capturedAmount.compareTo(payment.getGatewayAmount()) != 0) {
+            throw new IllegalStateException(
+                    "PayPal capture amount does not match the payment amount"
+            );
+        }
+
+        return capture.id();
     }
 
     private void validateExchangeRate() {
