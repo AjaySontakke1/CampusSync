@@ -15,21 +15,21 @@ import java.time.LocalDate;
 @NoArgsConstructor
 public class ExaminationSessionRequestDTO {
 
-    @NotBlank
-    @Size(max = 150)
+    @NotBlank(message = "Examination name is required")
+    @Size(max = 150, message = "Examination name cannot exceed 150 characters")
     private String examinationName;
 
-    @NotNull
-    @Positive
+    @NotNull(message = "Semester ID is required")
+    @Positive(message = "Semester ID must be positive")
     private Long semesterId;
 
-    @NotNull
-    @Positive
+    @NotNull(message = "Academic year ID is required")
+    @Positive(message = "Academic year ID must be positive")
     private Long academicYearId;
 
-    @NotNull
+    @NotNull(message = "Form start date is required")
     private LocalDate formStartDate;
 
-    @NotNull
+    @NotNull(message = "Form end date is required")
     private LocalDate formEndDate;
 }
