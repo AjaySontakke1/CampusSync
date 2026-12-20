@@ -57,6 +57,32 @@ public class ExaminationSessionService {
                         new ResourceNotFoundException(
                                 "Academic year not found"));
 
+        // Validate semester is active
+        if (!semester.isActive()) {
+            throw new IllegalArgumentException(
+                    "Cannot create examination session for an inactive semester");
+        }
+
+        // Validate academic year is active
+        if (!academicYear.isActive()) {
+            throw new IllegalArgumentException(
+                    "Cannot create examination session for an inactive academic year");
+        }
+
+        // Validate academic year date range
+        if (academicYear.getEndDate().isBefore(academicYear.getStartDate())) {
+            throw new IllegalArgumentException(
+                    "Academic year end date cannot be before start date");
+        }
+
+        // Validate examination registration dates fall within academic year
+        if (request.getFormStartDate().isBefore(academicYear.getStartDate())
+                || request.getFormEndDate().isAfter(academicYear.getEndDate())) {
+
+            throw new IllegalArgumentException(
+                    "Examination registration dates must fall within the academic year");
+        }
+
         // 4. Check duplicate session
         boolean exists =
                 sessionRepository
