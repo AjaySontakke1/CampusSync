@@ -8,6 +8,7 @@ import com.campussync.entity.ExaminationFormSubject;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.enums.ExamFeeStatus;
 import com.campussync.enums.ExaminationSubjectCategory;
+import com.campussync.enums.RegistrationPhase;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.ExamFeeRepository;
 import com.campussync.repository.ExamFeeStructureRepository;
@@ -61,9 +62,15 @@ public class ExamFeeCalculationService {
         ExamFeeStructure structure =
                 requireActiveFeeStructure(form.getExaminationSession());
 
+        BigDecimal lateFee = (form.getRegistrationPhase() == RegistrationPhase.LATE
+                && form.getExaminationSession().getLateFee() != null)
+                ? form.getExaminationSession().getLateFee()
+                : BigDecimal.ZERO;
+
         ExamFee examFee = ExamFee.builder()
                 .examinationForm(form)
                 .examFeeStructure(structure)
+                .lateFee(lateFee)
                 .status(ExamFeeStatus.PENDING)
                 .build();
 
@@ -176,8 +183,14 @@ public class ExamFeeCalculationService {
                 regularRate.multiply(BigDecimal.valueOf(regularCount));
         BigDecimal backlogAmount =
                 backlogRate.multiply(BigDecimal.valueOf(backlogCount));
-        BigDecimal totalAmount =
-                regularAmount.add(backlogAmount).add(formFee);
+        BigDecimal lateFee = examFee.getLateFee() != null
+                ? examFee.getLateFee()
+                : BigDecimal.ZERO;
+
+        BigDecimal totalAmount = regularAmount
+                .add(backlogAmount)
+                .add(formFee)
+                .add(lateFee);
 
         examFee.setRegularSubjectCount(regularCount);
         examFee.setBacklogSubjectCount(backlogCount);
@@ -205,6 +218,7 @@ public class ExamFeeCalculationService {
                 .backlogSubjectRate(examFee.getBacklogSubjectRate())
                 .backlogAmount(examFee.getBacklogAmount())
                 .formFee(examFee.getFormFee())
+                .lateFee(examFee.getLateFee())
                 .totalAmount(examFee.getTotalAmount())
                 .status(examFee.getStatus())
                 .paidAt(examFee.getPaidAt())
