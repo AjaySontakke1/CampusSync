@@ -4,6 +4,7 @@ import com.campussync.enums.ExamSessionStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
@@ -48,6 +49,17 @@ public class ExaminationSession {
 
     @Column(nullable = false)
     private LocalDate formEndDate;
+
+    // Late registration configuration
+    @Column(name = "late_start_date")
+    private LocalDate lateStartDate;
+
+    @Column(name = "late_end_date")
+    private LocalDate lateEndDate;
+
+    @Column(name = "late_fee", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal lateFee = BigDecimal.ZERO;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
