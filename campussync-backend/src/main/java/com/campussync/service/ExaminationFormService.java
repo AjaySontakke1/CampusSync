@@ -11,6 +11,7 @@ import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.Student;
 import com.campussync.entity.User;
 import com.campussync.enums.ExaminationFormStatus;
+import com.campussync.enums.RegistrationPhase;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.ExaminationFormRepository;
 import com.campussync.repository.ExaminationSessionRepository;
@@ -53,6 +54,10 @@ public class ExaminationFormService {
                 sessionService.validateSessionForSubmission(
                         request.getExaminationSessionId());
 
+        // Determine registration phase automatically
+        RegistrationPhase registrationPhase =
+                sessionService.determineRegistrationPhase(session);
+
         // 3. Require active examination fee configuration before form submission
         examFeeCalculationService.requireActiveFeeStructure(session);
 
@@ -80,6 +85,7 @@ public class ExaminationFormService {
                 .student(student)
                 .examinationSession(session)
                 .submittedAt(LocalDateTime.now())
+                .registrationPhase(registrationPhase)
                 .status(ExaminationFormStatus.SUBMITTED)
                 .build();
 
