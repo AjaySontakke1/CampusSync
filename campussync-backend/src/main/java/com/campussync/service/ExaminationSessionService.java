@@ -6,6 +6,7 @@ import com.campussync.entity.AcademicYear;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.Semester;
 import com.campussync.enums.ExamSessionStatus;
+import com.campussync.enums.RegistrationPhase;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.AcademicYearRepository;
 import com.campussync.repository.ExaminationSessionRepository;
@@ -203,37 +204,59 @@ public class ExaminationSessionService {
         return mapToResponse(session);
     }
 
-    @Transactional
-    public ExaminationSession validateSessionForSubmission(
-            Long sessionId) {
+    @Transactional(readOnly = true)
+    public ExaminationSession validateSessionForSubmission(Long sessionId) {
 
-        ExaminationSession session =
-                sessionRepository.findById(sessionId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Examination session not found"));
-
-        LocalDate today = LocalDate.now();
+        ExaminationSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Examination session not found"));
 
         if (session.getStatus() != ExamSessionStatus.OPEN) {
             throw new IllegalStateException(
-                    "Examination form is not currently open");
+                    "Examination registration is not currently open");
         }
 
-        if (today.isBefore(session.getFormStartDate())) {
-            throw new IllegalStateException(
-                    "Examination form submission has not started");
-        }
+        LocalDate today = LocalDate.now();
 
-        if (today.isAfter(session.getFormEndDate())) {
-
-            session.setStatus(ExamSessionStatus.CLOSED);
+        if (!isWithinDateRange(today, session.getFormStartDate(), session.getFormEndDate())
+                && !isWithinDateRange(today, session.getLateStartDate(), session.getLateEndDate())) {
 
             throw new IllegalStateException(
-                    "Examination form submission deadline has passed");
+                    "Examination registration is not available on this date");
         }
 
         return session;
+    }
+
+    public RegistrationPhase determineRegistrationPhase(
+            ExaminationSession session) {
+
+        LocalDate today = LocalDate.now();
+
+        // Regular registration
+        if (isWithinDateRange(today, session.getFormStartDate(), session.getFormEndDate())) {
+            return RegistrationPhase.REGULAR;
+        }
+
+        // Late registration
+        if (isWithinDateRange(today, session.getLateStartDate(), session.getLateEndDate())) {
+            return RegistrationPhase.LATE;
+        }
+
+        throw new IllegalStateException(
+                "No active registration phase found");
+    }
+
+    private boolean isWithinDateRange(
+            LocalDate date,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        return startDate != null
+                && endDate != null
+                && !date.isBefore(startDate)
+                && !date.isAfter(endDate);
     }
 
     private ExaminationSessionResponseDTO mapToResponse(
