@@ -1,5 +1,6 @@
 package com.campussync.dto.request;
 
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -28,8 +29,10 @@ public class ExaminationSessionRequestDTO {
     private Long academicYearId;
 
     @NotNull(message = "Form start date is required")
+    @FutureOrPresent(message = "Form start date cannot be in the past")
     private LocalDate formStartDate;
 
     @NotNull(message = "Form end date is required")
+    @FutureOrPresent(message = "Form end date cannot be in the past")
     private LocalDate formEndDate;
 }

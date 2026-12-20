@@ -30,6 +30,13 @@ public class ExaminationSessionService {
             ExaminationSessionRequestDTO request) {
 
         // 1. Validate form dates
+        LocalDate today = LocalDate.now();
+
+        if (request.getFormStartDate().isBefore(today)) {
+            throw new IllegalArgumentException(
+                    "Form start date cannot be in the past");
+        }
+
         if (request.getFormEndDate()
                 .isBefore(request.getFormStartDate())) {
 
@@ -91,9 +98,13 @@ public class ExaminationSessionService {
     @Transactional(readOnly = true)
     public List<ExaminationSessionResponseDTO> getAvailableSessions() {
 
+        LocalDate today = LocalDate.now();
+
         return sessionRepository.findByStatusOrderByFormStartDateAsc(ExamSessionStatus.OPEN)
                 .stream()
-                .filter(session -> !LocalDate.now().isAfter(session.getFormEndDate()))
+                .filter(session ->
+                        !today.isBefore(session.getFormStartDate())
+                        && !today.isAfter(session.getFormEndDate()))
                 .map(this::mapToResponse)
                 .toList();
     }
