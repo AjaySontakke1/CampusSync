@@ -5,8 +5,10 @@ import com.campussync.dto.request.ExaminationFormReviewDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationFormReviewResponseDTO;
+import com.campussync.dto.response.ExaminationFormSubjectResponseDTO;
 import com.campussync.dto.response.ExaminationSubjectPreviewDTO;
 import com.campussync.entity.ExaminationForm;
+import com.campussync.entity.ExaminationFormSubject;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.Student;
 import com.campussync.entity.User;
@@ -14,6 +16,7 @@ import com.campussync.enums.ExaminationFormStatus;
 import com.campussync.enums.RegistrationPhase;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.ExaminationFormRepository;
+import com.campussync.repository.ExaminationFormSubjectRepository;
 import com.campussync.repository.ExaminationSessionRepository;
 import com.campussync.repository.StudentRepository;
 import com.campussync.repository.UserRepository;
@@ -30,6 +33,7 @@ import java.util.List;
 public class ExaminationFormService {
 
     private final ExaminationFormRepository formRepository;
+    private final ExaminationFormSubjectRepository formSubjectRepository;
     private final StudentRepository studentRepository;
     private final ExaminationSessionService sessionService;
     private final ExamEligibilityService eligibilityService;
@@ -115,6 +119,37 @@ public class ExaminationFormService {
                 sessionService.validateSessionForSubmission(sessionId);
 
         return subjectGenerationService.previewSubjects(session, student);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExaminationFormSubjectResponseDTO> getSavedSubjects(
+            Long formId) {
+
+        // 1. Find examination form
+        ExaminationForm form = formRepository.findById(formId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Examination form not found"
+                ));
+
+        // 2. Retrieve saved subjects
+        List<ExaminationFormSubject> subjects =
+                formSubjectRepository
+                        .findByExaminationFormOrderBySubjectSubjectNameAsc(form);
+
+        // 3. Convert entities into response DTOs
+        return subjects.stream()
+                .map(subject -> ExaminationFormSubjectResponseDTO.builder()
+                        .formSubjectId(subject.getFormSubjectId())
+                        .subjectId(subject.getSubject().getSubjectId())
+                        .subjectName(subject.getSubject().getSubjectName())
+                        .subjectCode(subject.getSubject().getSubjectCode())
+                        .originalSemesterId(
+                                subject.getOriginalSemester().getSemesterId())
+                        .originalSemesterName(
+                                subject.getOriginalSemester().getSemesterName())
+                        .subjectCategory(subject.getSubjectCategory())
+                        .build())
+                .toList();
     }
 
     @Transactional(readOnly = true)
