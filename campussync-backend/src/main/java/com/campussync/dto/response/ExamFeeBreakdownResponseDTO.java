@@ -38,6 +38,8 @@ public class ExamFeeBreakdownResponseDTO {
 
     private BigDecimal formFee;
 
+    private BigDecimal lateFee;
+
     private BigDecimal totalAmount;
 
     private ExamFeeStatus status;
