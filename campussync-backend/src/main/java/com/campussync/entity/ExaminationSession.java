@@ -7,7 +7,19 @@ import lombok.*;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "examination_sessions")
+@Table(
+    name = "examination_sessions",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_exam_session_name_semester_year",
+            columnNames = {
+                "examination_name",
+                "semester_id",
+                "academic_year_id"
+            }
+        )
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor
