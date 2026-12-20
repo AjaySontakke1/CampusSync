@@ -1,6 +1,7 @@
 package com.campussync.entity;
 
 import com.campussync.enums.ExaminationFormStatus;
+import com.campussync.enums.RegistrationPhase;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -49,6 +50,10 @@ public class ExaminationForm {
     @Builder.Default
     private ExaminationFormStatus status =
             ExaminationFormStatus.SUBMITTED;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "registration_phase", nullable = false, length = 20)
+    private RegistrationPhase registrationPhase;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewed_by")
