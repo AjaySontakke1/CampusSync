@@ -4,17 +4,23 @@ import com.campussync.dto.request.ExaminationSessionRequestDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.entity.AcademicYear;
 import com.campussync.entity.ExaminationSession;
+import com.campussync.entity.ExaminationSessionExtension;
 import com.campussync.entity.Semester;
+import com.campussync.entity.User;
 import com.campussync.enums.ExamSessionStatus;
 import com.campussync.enums.RegistrationPhase;
+import com.campussync.enums.Role;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.AcademicYearRepository;
+import com.campussync.repository.ExaminationSessionExtensionRepository;
 import com.campussync.repository.ExaminationSessionRepository;
 import com.campussync.repository.SemesterRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -25,6 +31,7 @@ public class ExaminationSessionService {
     private final ExaminationSessionRepository sessionRepository;
     private final SemesterRepository semesterRepository;
     private final AcademicYearRepository academicYearRepository;
+    private final ExaminationSessionExtensionRepository extensionRepository;
 
     @Transactional
     public ExaminationSessionResponseDTO createSession(
@@ -229,10 +236,120 @@ public class ExaminationSessionService {
         return session;
     }
 
+    @Transactional
+    public ExaminationSessionExtension extendRegistration(
+            Long sessionId,
+            LocalDate newEndDate,
+            String reason,
+            User adminUser) {
+
+        // 1. Validate administrator
+        if (adminUser == null
+                || adminUser.getRole() != Role.ADMIN
+                || !Boolean.TRUE.equals(adminUser.getActive())) {
+            throw new AccessDeniedException(
+                    "Only active administrators can extend examination registration"
+            );
+        }
+
+        // 2. Find examination session
+        ExaminationSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Examination session not found"
+                ));
+
+        // 3. Session must be open
+        if (session.getStatus() != ExamSessionStatus.OPEN) {
+            throw new IllegalStateException(
+                    "Only OPEN examination sessions can be extended"
+            );
+        }
+
+        LocalDate today = LocalDate.now();
+        LocalDate previousEndDate = session.getFormEndDate();
+
+        // 4. Extension must happen before existing deadline
+        if (today.isAfter(previousEndDate)) {
+            throw new IllegalStateException(
+                    "Registration cannot be extended after the current deadline"
+            );
+        }
+
+        // 5. Validate new deadline
+        if (newEndDate == null || !newEndDate.isAfter(previousEndDate)) {
+            throw new IllegalArgumentException(
+                    "New deadline must be after the current deadline"
+            );
+        }
+
+        if (newEndDate.isAfter(session.getAcademicYear().getEndDate())) {
+            throw new IllegalArgumentException(
+                    "Extended deadline cannot exceed the academic year end date"
+            );
+        }
+
+        // 6. Validate reason
+        String trimmedReason = reason != null ? reason.trim() : null;
+        if (trimmedReason == null || trimmedReason.isEmpty() || trimmedReason.length() > 500) {
+            throw new IllegalArgumentException(
+                    "A valid extension reason is required (maximum 500 characters)"
+            );
+        }
+
+        // 7. Save extension history
+        ExaminationSessionExtension extension =
+                ExaminationSessionExtension.builder()
+                        .examinationSession(session)
+                        .previousEndDate(previousEndDate)
+                        .newEndDate(newEndDate)
+                        .reason(trimmedReason)
+                        .extendedBy(adminUser)
+                        .build();
+
+        extensionRepository.save(extension);
+
+        // 8. Update examination session deadline and clear late registration fee
+        session.setFormEndDate(newEndDate);
+        session.setLateStartDate(null);
+        session.setLateEndDate(null);
+        session.setLateFee(BigDecimal.ZERO);
+
+        sessionRepository.save(session);
+
+        return extension;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExaminationSessionExtension> getExtensionHistory(
+            Long sessionId) {
+
+        ExaminationSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Examination session not found"
+                ));
+
+        return extensionRepository
+                .findByExaminationSessionOrderByExtendedAtAsc(session);
+    }
+
     public RegistrationPhase determineRegistrationPhase(
             ExaminationSession session) {
 
         LocalDate today = LocalDate.now();
+
+        // Check whether the current date falls in an extension period
+        List<ExaminationSessionExtension> extensions =
+                extensionRepository
+                        .findByExaminationSessionOrderByExtendedAtAsc(session);
+
+        for (ExaminationSessionExtension extension : extensions) {
+
+            if (today.isAfter(extension.getPreviousEndDate())
+                    && !today.isAfter(extension.getNewEndDate())) {
+
+                return RegistrationPhase.EXTENDED;
+            }
+        }
 
         // Regular registration
         if (isWithinDateRange(today, session.getFormStartDate(), session.getFormEndDate())) {
