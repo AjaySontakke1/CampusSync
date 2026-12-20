@@ -1,5 +1,6 @@
 package com.campussync.service;
 
+import com.campussync.dto.response.ExaminationSessionExtensionResponseDTO;
 import com.campussync.entity.AcademicYear;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.ExaminationSessionExtension;
@@ -12,9 +13,11 @@ import com.campussync.repository.AcademicYearRepository;
 import com.campussync.repository.ExaminationSessionExtensionRepository;
 import com.campussync.repository.ExaminationSessionRepository;
 import com.campussync.repository.SemesterRepository;
+import com.campussync.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -48,6 +51,9 @@ class ExaminationSessionServiceTest {
 
     @Mock
     private ExaminationSessionExtensionRepository extensionRepository;
+
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private ExaminationSessionService sessionService;
@@ -117,23 +123,27 @@ class ExaminationSessionServiceTest {
         LocalDate previousEnd = openSession.getFormEndDate();
         LocalDate extendedEnd = today.plusDays(10);
 
+        when(userRepository.findByEmail("admin@campussync.edu"))
+                .thenReturn(Optional.of(adminUser));
         when(sessionRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(extensionRepository.save(any(ExaminationSessionExtension.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(sessionRepository.save(any(ExaminationSession.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        ExaminationSessionExtension saved = sessionService.extendRegistration(
+        ExaminationSessionExtensionResponseDTO response = sessionService.extendRegistration(
                 10L,
                 extendedEnd,
                 "Portal maintenance downtime",
-                adminUser
+                "admin@campussync.edu"
         );
 
-        assertEquals(previousEnd, saved.getPreviousEndDate());
-        assertEquals(extendedEnd, saved.getNewEndDate());
-        assertEquals("Portal maintenance downtime", saved.getReason());
-        assertEquals(adminUser, saved.getExtendedBy());
+        assertEquals(10L, response.getExaminationSessionId());
+        assertEquals(previousEnd, response.getPreviousEndDate());
+        assertEquals(extendedEnd, response.getNewEndDate());
+        assertEquals("Portal maintenance downtime", response.getReason());
+        assertEquals(1L, response.getExtendedById());
+        assertEquals("Exam Admin", response.getExtendedByName());
 
         assertEquals(extendedEnd, openSession.getFormEndDate());
         assertNull(openSession.getLateStartDate());
@@ -146,12 +156,15 @@ class ExaminationSessionServiceTest {
 
     @Test
     void extendRegistration_studentAttempt_throwsAccessDenied() {
+        when(userRepository.findByEmail("student@campussync.edu"))
+                .thenReturn(Optional.of(studentUser));
+
         assertThrows(AccessDeniedException.class, () ->
                 sessionService.extendRegistration(
                         10L,
                         today.plusDays(10),
                         "Unauthorized attempt",
-                        studentUser
+                        "student@campussync.edu"
                 )
         );
 
@@ -161,6 +174,8 @@ class ExaminationSessionServiceTest {
     @Test
     void extendRegistration_afterDeadline_throwsIllegalState() {
         openSession.setFormEndDate(today.minusDays(1));
+        when(userRepository.findByEmail("admin@campussync.edu"))
+                .thenReturn(Optional.of(adminUser));
         when(sessionRepository.findById(10L)).thenReturn(Optional.of(openSession));
 
         assertThrows(IllegalStateException.class, () ->
@@ -168,7 +183,7 @@ class ExaminationSessionServiceTest {
                         10L,
                         today.plusDays(5),
                         "Late extension attempt",
-                        adminUser
+                        "admin@campussync.edu"
                 )
         );
 
@@ -177,6 +192,8 @@ class ExaminationSessionServiceTest {
 
     @Test
     void extendRegistration_newDeadlineNotAfterCurrent_throwsIllegalArgument() {
+        when(userRepository.findByEmail("admin@campussync.edu"))
+                .thenReturn(Optional.of(adminUser));
         when(sessionRepository.findById(10L)).thenReturn(Optional.of(openSession));
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -184,7 +201,7 @@ class ExaminationSessionServiceTest {
                         10L,
                         openSession.getFormEndDate(),
                         "Same date should fail",
-                        adminUser
+                        "admin@campussync.edu"
                 )
         );
 
@@ -193,7 +210,7 @@ class ExaminationSessionServiceTest {
                         10L,
                         openSession.getFormEndDate().minusDays(1),
                         "Earlier date should fail",
-                        adminUser
+                        "admin@campussync.edu"
                 )
         );
 
@@ -202,6 +219,8 @@ class ExaminationSessionServiceTest {
 
     @Test
     void extendRegistration_exceedsAcademicYear_throwsIllegalArgument() {
+        when(userRepository.findByEmail("admin@campussync.edu"))
+                .thenReturn(Optional.of(adminUser));
         when(sessionRepository.findById(10L)).thenReturn(Optional.of(openSession));
 
         LocalDate beyondYear = academicYear.getEndDate().plusDays(1);
@@ -211,7 +230,7 @@ class ExaminationSessionServiceTest {
                         10L,
                         beyondYear,
                         "Exceeds academic year",
-                        adminUser
+                        "admin@campussync.edu"
                 )
         );
 
@@ -224,16 +243,18 @@ class ExaminationSessionServiceTest {
         LocalDate firstExtendedEnd = today.plusDays(7);
         LocalDate secondExtendedEnd = today.plusDays(12);
 
+        when(userRepository.findByEmail("admin@campussync.edu"))
+                .thenReturn(Optional.of(adminUser));
         when(sessionRepository.findById(10L)).thenReturn(Optional.of(openSession));
         when(extensionRepository.save(any(ExaminationSessionExtension.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(sessionRepository.save(any(ExaminationSession.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        ExaminationSessionExtension first = sessionService.extendRegistration(
-                10L, firstExtendedEnd, "First extension", adminUser);
-        ExaminationSessionExtension second = sessionService.extendRegistration(
-                10L, secondExtendedEnd, "Second extension", adminUser);
+        ExaminationSessionExtensionResponseDTO first = sessionService.extendRegistration(
+                10L, firstExtendedEnd, "First extension", "admin@campussync.edu");
+        ExaminationSessionExtensionResponseDTO second = sessionService.extendRegistration(
+                10L, secondExtendedEnd, "Second extension", "admin@campussync.edu");
 
         assertEquals(initialEnd, first.getPreviousEndDate());
         assertEquals(firstExtendedEnd, first.getNewEndDate());
@@ -241,15 +262,18 @@ class ExaminationSessionServiceTest {
         assertEquals(secondExtendedEnd, second.getNewEndDate());
         assertEquals(secondExtendedEnd, openSession.getFormEndDate());
 
-        when(extensionRepository.findByExaminationSessionOrderByExtendedAtAsc(openSession))
-                .thenReturn(List.of(first, second));
+        ArgumentCaptor<ExaminationSessionExtension> captor =
+                ArgumentCaptor.forClass(ExaminationSessionExtension.class);
+        verify(extensionRepository, times(2)).save(captor.capture());
 
-        List<ExaminationSessionExtension> history = sessionService.getExtensionHistory(10L);
+        when(extensionRepository.findByExaminationSessionOrderByExtendedAtAsc(openSession))
+                .thenReturn(captor.getAllValues());
+
+        List<ExaminationSessionExtensionResponseDTO> history =
+                sessionService.getExtensionHistory(10L);
         assertEquals(2, history.size());
         assertEquals(firstExtendedEnd, history.get(0).getNewEndDate());
         assertEquals(secondExtendedEnd, history.get(1).getNewEndDate());
-
-        verify(extensionRepository, times(2)).save(any(ExaminationSessionExtension.class));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.campussync.service;
 
 import com.campussync.dto.request.ExaminationSessionRequestDTO;
+import com.campussync.dto.response.ExaminationSessionExtensionResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.entity.AcademicYear;
 import com.campussync.entity.ExaminationSession;
@@ -15,6 +16,7 @@ import com.campussync.repository.AcademicYearRepository;
 import com.campussync.repository.ExaminationSessionExtensionRepository;
 import com.campussync.repository.ExaminationSessionRepository;
 import com.campussync.repository.SemesterRepository;
+import com.campussync.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,7 @@ public class ExaminationSessionService {
     private final SemesterRepository semesterRepository;
     private final AcademicYearRepository academicYearRepository;
     private final ExaminationSessionExtensionRepository extensionRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public ExaminationSessionResponseDTO createSession(
@@ -237,15 +240,19 @@ public class ExaminationSessionService {
     }
 
     @Transactional
-    public ExaminationSessionExtension extendRegistration(
+    public ExaminationSessionExtensionResponseDTO extendRegistration(
             Long sessionId,
             LocalDate newEndDate,
             String reason,
-            User adminUser) {
+            String adminEmail) {
 
-        // 1. Validate administrator
-        if (adminUser == null
-                || adminUser.getRole() != Role.ADMIN
+        // 1. Find and validate authenticated administrator
+        User adminUser = userRepository.findByEmail(adminEmail)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Administrator not found"
+                ));
+
+        if (adminUser.getRole() != Role.ADMIN
                 || !Boolean.TRUE.equals(adminUser.getActive())) {
             throw new AccessDeniedException(
                     "Only active administrators can extend examination registration"
@@ -316,11 +323,11 @@ public class ExaminationSessionService {
 
         sessionRepository.save(session);
 
-        return extension;
+        return mapExtensionToResponse(extension);
     }
 
     @Transactional(readOnly = true)
-    public List<ExaminationSessionExtension> getExtensionHistory(
+    public List<ExaminationSessionExtensionResponseDTO> getExtensionHistory(
             Long sessionId) {
 
         ExaminationSession session = sessionRepository.findById(sessionId)
@@ -329,7 +336,30 @@ public class ExaminationSessionService {
                 ));
 
         return extensionRepository
-                .findByExaminationSessionOrderByExtendedAtAsc(session);
+                .findByExaminationSessionOrderByExtendedAtAsc(session)
+                .stream()
+                .map(this::mapExtensionToResponse)
+                .toList();
+    }
+
+    private ExaminationSessionExtensionResponseDTO mapExtensionToResponse(
+            ExaminationSessionExtension extension) {
+
+        User admin = extension.getExtendedBy();
+
+        return ExaminationSessionExtensionResponseDTO.builder()
+                .extensionId(extension.getExtensionId())
+                .examinationSessionId(
+                        extension.getExaminationSession()
+                                .getExaminationSessionId())
+                .previousEndDate(extension.getPreviousEndDate())
+                .newEndDate(extension.getNewEndDate())
+                .reason(extension.getReason())
+                .extendedById(admin.getId())
+                .extendedByName(
+                        (admin.getFirstName() + " " + admin.getLastName()).trim())
+                .extendedAt(extension.getExtendedAt())
+                .build();
     }
 
     public RegistrationPhase determineRegistrationPhase(

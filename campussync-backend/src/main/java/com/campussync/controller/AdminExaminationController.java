@@ -3,10 +3,12 @@ package com.campussync.controller;
 import com.campussync.dto.request.AddExaminationFormSubjectRequestDTO;
 import com.campussync.dto.request.ChangeExaminationSubjectCategoryDTO;
 import com.campussync.dto.request.ExaminationFormReviewDTO;
+import com.campussync.dto.request.ExaminationSessionExtensionRequestDTO;
 import com.campussync.dto.request.ExaminationSessionRequestDTO;
 import com.campussync.dto.request.ExaminationSubjectCorrectionReasonDTO;
 import com.campussync.dto.response.ExaminationFormReviewResponseDTO;
 import com.campussync.dto.response.ExaminationFormSubjectAuditResponseDTO;
+import com.campussync.dto.response.ExaminationSessionExtensionResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.enums.ExaminationFormStatus;
 import com.campussync.service.ExaminationFormService;
@@ -73,6 +75,36 @@ public class AdminExaminationController {
 
         return ResponseEntity.ok(
                 sessionService.completeSession(id));
+    }
+
+    @PostMapping("/sessions/{sessionId}/extensions")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
+    public ResponseEntity<ExaminationSessionExtensionResponseDTO>
+            extendRegistration(
+                    @PathVariable Long sessionId,
+                    @Valid @RequestBody
+                    ExaminationSessionExtensionRequestDTO request,
+                    Authentication authentication) {
+
+        ExaminationSessionExtensionResponseDTO response =
+                sessionService.extendRegistration(
+                        sessionId,
+                        request.getNewEndDate(),
+                        request.getReason(),
+                        authentication.getName()
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/sessions/{sessionId}/extensions")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    public ResponseEntity<List<ExaminationSessionExtensionResponseDTO>>
+            getExtensionHistory(@PathVariable Long sessionId) {
+
+        return ResponseEntity.ok(
+                sessionService.getExtensionHistory(sessionId)
+        );
     }
 
     @GetMapping("/sessions/{sessionId}/forms")
