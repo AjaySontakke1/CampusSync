@@ -62,6 +62,10 @@ public class ExamFee {
     @Column(name = "form_fee", nullable = false, precision = 10, scale = 2)
     private BigDecimal formFee;
 
+    @Column(name = "late_fee", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal lateFee = BigDecimal.ZERO;
+
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
