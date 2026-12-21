@@ -2,10 +2,12 @@ package com.campussync.controller;
 
 import com.campussync.dto.request.AddExaminationFormSubjectRequestDTO;
 import com.campussync.dto.request.ChangeExaminationSubjectCategoryDTO;
+import com.campussync.dto.request.ExamScheduleRequestDTO;
 import com.campussync.dto.request.ExaminationFormReviewDTO;
 import com.campussync.dto.request.ExaminationSessionExtensionRequestDTO;
 import com.campussync.dto.request.ExaminationSessionRequestDTO;
 import com.campussync.dto.request.ExaminationSubjectCorrectionReasonDTO;
+import com.campussync.dto.response.ExamScheduleResponseDTO;
 import com.campussync.dto.response.ExaminationFormReviewResponseDTO;
 import com.campussync.dto.response.ExaminationFormSubjectAuditResponseDTO;
 import com.campussync.dto.response.ExaminationFormSubjectResponseDTO;
@@ -13,6 +15,7 @@ import com.campussync.dto.response.ExaminationSessionExtensionResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.enums.ExaminationFormStatus;
 import com.campussync.service.ExaminationFormService;
+import com.campussync.service.ExaminationScheduleService;
 import com.campussync.service.ExaminationSessionService;
 import com.campussync.service.ExaminationSubjectCorrectionService;
 import jakarta.validation.Valid;
@@ -33,6 +36,7 @@ public class AdminExaminationController {
     private final ExaminationSessionService sessionService;
     private final ExaminationFormService examinationFormService;
     private final ExaminationSubjectCorrectionService subjectCorrectionService;
+    private final ExaminationScheduleService scheduleService;
 
     @PostMapping("/sessions")
     @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
@@ -209,6 +213,52 @@ public class AdminExaminationController {
 
         return ResponseEntity.ok(
                 subjectCorrectionService.getSubjectCorrectionHistory(formId)
+        );
+    }
+
+    @PostMapping("/schedules")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
+    public ResponseEntity<ExamScheduleResponseDTO> createExamSchedule(
+            @Valid @RequestBody ExamScheduleRequestDTO request) {
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(scheduleService.createExam(request));
+    }
+
+    @PutMapping("/schedules/{examId}")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
+    public ResponseEntity<ExamScheduleResponseDTO> updateExamSchedule(
+            @PathVariable Long examId,
+            @Valid @RequestBody ExamScheduleRequestDTO request) {
+
+        return ResponseEntity.ok(
+                scheduleService.updateExam(examId, request)
+        );
+    }
+
+    @DeleteMapping("/schedules/{examId}")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_MANAGE')")
+    public ResponseEntity<Void> cancelExamSchedule(
+            @PathVariable Long examId) {
+
+        scheduleService.cancelExam(examId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/schedules")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    public ResponseEntity<List<ExamScheduleResponseDTO>> getAllExamSchedules() {
+
+        return ResponseEntity.ok(scheduleService.getAllExams());
+    }
+
+    @GetMapping("/sessions/{sessionId}/schedules")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    public ResponseEntity<List<ExamScheduleResponseDTO>> getSchedulesBySession(
+            @PathVariable Long sessionId) {
+
+        return ResponseEntity.ok(
+                scheduleService.getExamsBySession(sessionId)
         );
     }
 }
