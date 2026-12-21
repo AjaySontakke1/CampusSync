@@ -37,4 +37,6 @@ public interface ExamRepository extends JpaRepository<Exam, Long> {
     List<Exam> findByExaminationSessionAndActiveTrue(
             ExaminationSession examinationSession
     );
+
+    List<Exam> findByExamDateAndActiveTrue(LocalDate examDate);
 }
