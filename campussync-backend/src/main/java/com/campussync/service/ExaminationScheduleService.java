@@ -7,6 +7,7 @@ import com.campussync.entity.Course;
 import com.campussync.entity.Exam;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.Semester;
+import com.campussync.entity.Student;
 import com.campussync.entity.Subject;
 import com.campussync.enums.ExamSessionStatus;
 import com.campussync.exception.ResourceNotFoundException;
@@ -15,6 +16,7 @@ import com.campussync.repository.CourseRepository;
 import com.campussync.repository.ExamRepository;
 import com.campussync.repository.ExaminationSessionRepository;
 import com.campussync.repository.SemesterRepository;
+import com.campussync.repository.StudentRepository;
 import com.campussync.repository.SubjectRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -40,6 +43,7 @@ public class ExaminationScheduleService {
     private final SubjectRepository subjectRepository;
     private final AcademicYearRepository academicYearRepository;
     private final ExaminationSessionRepository sessionRepository;
+    private final StudentRepository studentRepository;
 
     private record ValidatedExamInputs(
             Course course,
@@ -143,6 +147,36 @@ public class ExaminationScheduleService {
 
         return examRepository.findByExaminationSessionAndActiveTrue(session)
                 .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    /**
+     * Returns active examination schedules for the authenticated student's cohort and division
+     * within active academic years, sorted chronologically.
+     */
+    @Transactional(readOnly = true)
+    public List<ExamScheduleResponseDTO> getMyExamSchedule(String email) {
+
+        Student student = studentRepository.findByUserEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+
+        if (student.getDivision() == null || student.getDivision().isBlank()) {
+            throw new IllegalArgumentException("Student division is not assigned");
+        }
+
+        String normalizedDivision = student.getDivision().trim().toUpperCase();
+
+        return examRepository
+                .findByCourseAndSemesterAndDivisionAndActiveTrue(
+                        student.getCourse(),
+                        student.getSemester(),
+                        normalizedDivision
+                )
+                .stream()
+                .filter(exam -> exam.getAcademicYear().isActive())
+                .sorted(Comparator.comparing(Exam::getExamDate)
+                        .thenComparing(Exam::getStartTime))
                 .map(this::mapToResponse)
                 .toList();
     }

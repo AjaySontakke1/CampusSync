@@ -28,6 +28,12 @@ public interface ExamRepository extends JpaRepository<Exam, Long> {
             String division
     );
 
+    List<Exam> findByCourseAndSemesterAndDivisionAndActiveTrue(
+            Course course,
+            Semester semester,
+            String division
+    );
+
     boolean existsBySubjectAndExamDateAndStartTimeAndActiveTrue(
             Subject subject,
             LocalDate examDate,

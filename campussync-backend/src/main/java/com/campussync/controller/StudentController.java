@@ -13,6 +13,7 @@ import com.campussync.dto.request.StudentLeaveRequestDTO;
 import com.campussync.dto.response.ExamFeeBreakdownResponseDTO;
 import com.campussync.dto.response.ExamPaymentHistoryResponseDTO;
 import com.campussync.dto.response.ExamPaymentResponseDTO;
+import com.campussync.dto.response.ExamScheduleResponseDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationFormSubjectResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
@@ -28,6 +29,7 @@ import com.campussync.dto.TimetableResponseDTO;
 import com.campussync.service.ExamFeeCalculationService;
 import com.campussync.service.ExamPaymentService;
 import com.campussync.service.ExaminationFormService;
+import com.campussync.service.ExaminationScheduleService;
 import com.campussync.service.ExaminationSessionService;
 import com.campussync.service.FeeConcessionService;
 import com.campussync.service.StudentService;
@@ -53,6 +55,7 @@ public class StudentController {
     private final FeeConcessionService feeConcessionService;
     private final ExaminationFormService examinationFormService;
     private final ExaminationSessionService examinationSessionService;
+    private final ExaminationScheduleService examinationScheduleService;
     private final ExamFeeCalculationService examFeeCalculationService;
     private final ExamPaymentService examPaymentService;
 
@@ -61,12 +64,14 @@ public class StudentController {
             FeeConcessionService feeConcessionService,
             ExaminationFormService examinationFormService,
             ExaminationSessionService examinationSessionService,
+            ExaminationScheduleService examinationScheduleService,
             ExamFeeCalculationService examFeeCalculationService,
             ExamPaymentService examPaymentService) {
         this.studentService = studentService;
         this.feeConcessionService = feeConcessionService;
         this.examinationFormService = examinationFormService;
         this.examinationSessionService = examinationSessionService;
+        this.examinationScheduleService = examinationScheduleService;
         this.examFeeCalculationService = examFeeCalculationService;
         this.examPaymentService = examPaymentService;
     }
@@ -169,6 +174,18 @@ public class StudentController {
     @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
     public ResponseEntity<List<ExaminationSessionResponseDTO>> getAvailableExaminationSessions() {
         return ResponseEntity.ok(examinationSessionService.getAvailableSessions());
+    }
+
+    @GetMapping("/examination-schedules")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    public ResponseEntity<List<ExamScheduleResponseDTO>>
+            getMyExaminationSchedule(Authentication authentication) {
+
+        return ResponseEntity.ok(
+                examinationScheduleService.getMyExamSchedule(
+                        authentication.getName()
+                )
+        );
     }
 
     @GetMapping("/examination-forms/preview/{sessionId}")
