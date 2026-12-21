@@ -3,6 +3,7 @@ package com.campussync.repository;
 import com.campussync.entity.ExaminationSession;
 import com.campussync.entity.HallTicket;
 import com.campussync.entity.Student;
+import com.campussync.enums.HallTicketStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -29,5 +30,16 @@ public interface HallTicketRepository
 
     Optional<HallTicket> findByHallTicketNumber(
             String hallTicketNumber
+    );
+
+    List<HallTicket> findByStudentAndStatusOrderByGeneratedAtDesc(
+            Student student,
+            HallTicketStatus status
+    );
+
+    Optional<HallTicket> findByHallTicketIdAndStudentAndStatus(
+            Long hallTicketId,
+            Student student,
+            HallTicketStatus status
     );
 }

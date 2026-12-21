@@ -175,6 +175,47 @@ public class HallTicketService {
         return generatedTickets.size();
     }
 
+    /**
+     * Returns all {@link HallTicketStatus#PUBLISHED} hall tickets belonging to the student.
+     */
+    @Transactional(readOnly = true)
+    public List<HallTicketResponseDTO> getMyPublishedHallTickets(String email) {
+
+        Student student = findStudentByEmail(email);
+
+        return hallTicketRepository
+                .findByStudentAndStatusOrderByGeneratedAtDesc(student, HallTicketStatus.PUBLISHED)
+                .stream()
+                .map(ticket -> mapToResponse(ticket, getStudentExams(ticket)))
+                .toList();
+    }
+
+    /**
+     * Returns one {@link HallTicketStatus#PUBLISHED} hall ticket owned by the authenticated student.
+     */
+    @Transactional(readOnly = true)
+    public HallTicketResponseDTO getMyPublishedHallTicket(
+            Long hallTicketId,
+            String email) {
+
+        Student student = findStudentByEmail(email);
+
+        HallTicket ticket = hallTicketRepository
+                .findByHallTicketIdAndStudentAndStatus(
+                        hallTicketId,
+                        student,
+                        HallTicketStatus.PUBLISHED)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Published hall ticket not found"));
+
+        return mapToResponse(ticket, getStudentExams(ticket));
+    }
+
+    private Student findStudentByEmail(String email) {
+        return studentRepository.findByUserEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+    }
+
     private ExaminationSession findSessionOrThrow(Long sessionId) {
         return sessionRepository.findById(sessionId)
                 .orElseThrow(() ->

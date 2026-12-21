@@ -19,6 +19,7 @@ import com.campussync.dto.response.ExaminationFormSubjectResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.dto.response.ExaminationSubjectPreviewDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
+import com.campussync.dto.response.HallTicketResponseDTO;
 import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
@@ -32,6 +33,7 @@ import com.campussync.service.ExaminationFormService;
 import com.campussync.service.ExaminationScheduleService;
 import com.campussync.service.ExaminationSessionService;
 import com.campussync.service.FeeConcessionService;
+import com.campussync.service.HallTicketService;
 import com.campussync.service.StudentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -56,6 +58,7 @@ public class StudentController {
     private final ExaminationFormService examinationFormService;
     private final ExaminationSessionService examinationSessionService;
     private final ExaminationScheduleService examinationScheduleService;
+    private final HallTicketService hallTicketService;
     private final ExamFeeCalculationService examFeeCalculationService;
     private final ExamPaymentService examPaymentService;
 
@@ -65,6 +68,7 @@ public class StudentController {
             ExaminationFormService examinationFormService,
             ExaminationSessionService examinationSessionService,
             ExaminationScheduleService examinationScheduleService,
+            HallTicketService hallTicketService,
             ExamFeeCalculationService examFeeCalculationService,
             ExamPaymentService examPaymentService) {
         this.studentService = studentService;
@@ -72,6 +76,7 @@ public class StudentController {
         this.examinationFormService = examinationFormService;
         this.examinationSessionService = examinationSessionService;
         this.examinationScheduleService = examinationScheduleService;
+        this.hallTicketService = hallTicketService;
         this.examFeeCalculationService = examFeeCalculationService;
         this.examPaymentService = examPaymentService;
     }
@@ -370,5 +375,27 @@ public class StudentController {
                 studentService.getMyAnnouncements();
 
         return ResponseEntity.ok(announcements);
+    }
+
+    @GetMapping("/hall-tickets")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    public ResponseEntity<List<HallTicketResponseDTO>> getMyHallTickets(
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                hallTicketService.getMyPublishedHallTickets(
+                        authentication.getName()));
+    }
+
+    @GetMapping("/hall-tickets/{hallTicketId}")
+    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    public ResponseEntity<HallTicketResponseDTO> getMyHallTicket(
+            @PathVariable Long hallTicketId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                hallTicketService.getMyPublishedHallTicket(
+                        hallTicketId,
+                        authentication.getName()));
     }
 }
