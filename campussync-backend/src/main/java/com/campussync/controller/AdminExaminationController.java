@@ -8,6 +8,7 @@ import com.campussync.dto.request.ExaminationSessionRequestDTO;
 import com.campussync.dto.request.ExaminationSubjectCorrectionReasonDTO;
 import com.campussync.dto.response.ExaminationFormReviewResponseDTO;
 import com.campussync.dto.response.ExaminationFormSubjectAuditResponseDTO;
+import com.campussync.dto.response.ExaminationFormSubjectResponseDTO;
 import com.campussync.dto.response.ExaminationSessionExtensionResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.enums.ExaminationFormStatus;
@@ -131,6 +132,17 @@ public class AdminExaminationController {
                         request,
                         authentication.getName()
                 )
+        );
+    }
+
+    @GetMapping("/forms/{formId}/subjects")
+    @PreAuthorize("hasAuthority('EXAM_FORM_VIEW')")
+    public ResponseEntity<List<ExaminationFormSubjectResponseDTO>>
+            getExaminationFormSubjects(
+                    @PathVariable Long formId) {
+
+        return ResponseEntity.ok(
+                examinationFormService.getSavedSubjects(formId)
         );
     }
 

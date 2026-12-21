@@ -125,18 +125,42 @@ public class ExaminationFormService {
     public List<ExaminationFormSubjectResponseDTO> getSavedSubjects(
             Long formId) {
 
-        // 1. Find examination form
-        ExaminationForm form = formRepository.findById(formId)
+        ExaminationForm form = findFormById(formId);
+        return mapSavedSubjects(form);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExaminationFormSubjectResponseDTO> getMySavedSubjects(
+            Long formId,
+            String email) {
+
+        ExaminationForm form = findFormById(formId);
+
+        if (form.getStudent() == null
+                || form.getStudent().getUser() == null
+                || !form.getStudent().getUser().getEmail().equals(email)) {
+            throw new AccessDeniedException(
+                    "You are not authorized to view this examination form"
+            );
+        }
+
+        return mapSavedSubjects(form);
+    }
+
+    private ExaminationForm findFormById(Long formId) {
+        return formRepository.findById(formId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Examination form not found"
                 ));
+    }
 
-        // 2. Retrieve saved subjects
+    private List<ExaminationFormSubjectResponseDTO> mapSavedSubjects(
+            ExaminationForm form) {
+
         List<ExaminationFormSubject> subjects =
                 formSubjectRepository
                         .findByExaminationFormOrderBySubjectSubjectNameAsc(form);
 
-        // 3. Convert entities into response DTOs
         return subjects.stream()
                 .map(subject -> ExaminationFormSubjectResponseDTO.builder()
                         .formSubjectId(subject.getFormSubjectId())

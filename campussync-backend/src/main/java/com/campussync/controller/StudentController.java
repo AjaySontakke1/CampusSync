@@ -14,6 +14,7 @@ import com.campussync.dto.response.ExamFeeBreakdownResponseDTO;
 import com.campussync.dto.response.ExamPaymentHistoryResponseDTO;
 import com.campussync.dto.response.ExamPaymentResponseDTO;
 import com.campussync.dto.response.ExaminationFormResponseDTO;
+import com.campussync.dto.response.ExaminationFormSubjectResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.dto.response.ExaminationSubjectPreviewDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
@@ -208,6 +209,21 @@ public class StudentController {
 
         return ResponseEntity.ok(
                 examinationFormService.getMyForms(
+                        authentication.getName()
+                )
+        );
+    }
+
+    @GetMapping("/examination-forms/{formId}/subjects")
+    @PreAuthorize("hasAuthority('EXAM_FORM_VIEW_OWN')")
+    public ResponseEntity<List<ExaminationFormSubjectResponseDTO>>
+            getMyExaminationFormSubjects(
+                    @PathVariable Long formId,
+                    Authentication authentication) {
+
+        return ResponseEntity.ok(
+                examinationFormService.getMySavedSubjects(
+                        formId,
                         authentication.getName()
                 )
         );
