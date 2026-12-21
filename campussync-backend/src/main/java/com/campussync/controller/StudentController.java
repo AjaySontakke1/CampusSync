@@ -378,7 +378,7 @@ public class StudentController {
     }
 
     @GetMapping("/hall-tickets")
-    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    @PreAuthorize("hasAuthority('HALL_TICKET_VIEW_OWN')")
     public ResponseEntity<List<HallTicketResponseDTO>> getMyHallTickets(
             Authentication authentication) {
 
@@ -388,7 +388,7 @@ public class StudentController {
     }
 
     @GetMapping("/hall-tickets/{hallTicketId}")
-    @PreAuthorize("hasAuthority('EXAM_SESSION_VIEW')")
+    @PreAuthorize("hasAuthority('HALL_TICKET_VIEW_OWN')")
     public ResponseEntity<HallTicketResponseDTO> getMyHallTicket(
             @PathVariable Long hallTicketId,
             Authentication authentication) {

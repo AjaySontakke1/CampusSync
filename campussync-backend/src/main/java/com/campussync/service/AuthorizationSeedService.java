@@ -562,6 +562,9 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_FORM_VIEW_OWN",
                         "View Own Exam Forms", "EXAMINATION",
                         "View own submitted examination forms"),
+                new PermissionDefinition("HALL_TICKET_VIEW_OWN",
+                        "View Own Hall Tickets", "EXAMINATION",
+                        "View own published hall tickets"),
 
                 // Student Self-Service
                 new PermissionDefinition("TIMETABLE_VIEW_OWN",
@@ -782,6 +785,7 @@ public class AuthorizationSeedService {
                 "EXAM_SESSION_VIEW",
                 "EXAM_FORM_SUBMIT",
                 "EXAM_FORM_VIEW_OWN",
+                "HALL_TICKET_VIEW_OWN",
                 "PAYMENT_INITIATE",
                 "LECTURE_NOTE_VIEW",
                 "TIMETABLE_VIEW_OWN",
