@@ -354,6 +354,13 @@ public class ExaminationScheduleService {
         return roomNumber.trim().toUpperCase();
     }
 
+    /**
+     * Converts an {@link Exam} entity into its {@link ExamScheduleResponseDTO} representation.
+     */
+    public ExamScheduleResponseDTO toResponse(Exam exam) {
+        return mapToResponse(exam);
+    }
+
     private ExamScheduleResponseDTO mapToResponse(Exam exam) {
 
         return ExamScheduleResponseDTO.builder()

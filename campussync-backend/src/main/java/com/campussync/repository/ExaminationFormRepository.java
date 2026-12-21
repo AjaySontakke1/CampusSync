@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ExaminationFormRepository
@@ -16,6 +17,11 @@ public interface ExaminationFormRepository
     boolean existsByStudentAndExaminationSession(
             Student student,
             ExaminationSession examinationSession
+    );
+
+    Optional<ExaminationForm> findByStudentAndExaminationSession_ExaminationSessionId(
+            Student student,
+            Long examinationSessionId
     );
 
     List<ExaminationForm> findByStudentOrderBySubmittedAtDesc(
