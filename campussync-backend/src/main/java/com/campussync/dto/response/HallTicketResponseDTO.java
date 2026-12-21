@@ -23,6 +23,8 @@ public class HallTicketResponseDTO {
 
     private Long studentId;
 
+    private String studentName;
+
     private String rollNumber;
 
     private String registrationNumber;

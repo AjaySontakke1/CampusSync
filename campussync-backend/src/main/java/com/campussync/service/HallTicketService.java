@@ -328,6 +328,10 @@ public class HallTicketService {
 
         Student student = ticket.getStudent();
 
+        String studentName = (student.getUser() != null)
+                ? (student.getUser().getFirstName() + " " + student.getUser().getLastName()).trim()
+                : null;
+
         List<ExamScheduleResponseDTO> examinationDetails = exams.stream()
                 .map(examinationScheduleService::toResponse)
                 .toList();
@@ -337,6 +341,7 @@ public class HallTicketService {
                 .hallTicketNumber(ticket.getHallTicketNumber())
                 .status(ticket.getStatus())
                 .studentId(student.getStudentId())
+                .studentName(studentName)
                 .rollNumber(student.getRollNumber())
                 .registrationNumber(student.getRegistrationNumber())
                 .examinationSession(

@@ -33,10 +33,13 @@ import com.campussync.service.ExaminationFormService;
 import com.campussync.service.ExaminationScheduleService;
 import com.campussync.service.ExaminationSessionService;
 import com.campussync.service.FeeConcessionService;
+import com.campussync.service.HallTicketPdfService;
 import com.campussync.service.HallTicketService;
 import com.campussync.service.StudentService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -59,6 +62,7 @@ public class StudentController {
     private final ExaminationSessionService examinationSessionService;
     private final ExaminationScheduleService examinationScheduleService;
     private final HallTicketService hallTicketService;
+    private final HallTicketPdfService hallTicketPdfService;
     private final ExamFeeCalculationService examFeeCalculationService;
     private final ExamPaymentService examPaymentService;
 
@@ -69,6 +73,7 @@ public class StudentController {
             ExaminationSessionService examinationSessionService,
             ExaminationScheduleService examinationScheduleService,
             HallTicketService hallTicketService,
+            HallTicketPdfService hallTicketPdfService,
             ExamFeeCalculationService examFeeCalculationService,
             ExamPaymentService examPaymentService) {
         this.studentService = studentService;
@@ -77,6 +82,7 @@ public class StudentController {
         this.examinationSessionService = examinationSessionService;
         this.examinationScheduleService = examinationScheduleService;
         this.hallTicketService = hallTicketService;
+        this.hallTicketPdfService = hallTicketPdfService;
         this.examFeeCalculationService = examFeeCalculationService;
         this.examPaymentService = examPaymentService;
     }
@@ -397,5 +403,24 @@ public class StudentController {
                 hallTicketService.getMyPublishedHallTicket(
                         hallTicketId,
                         authentication.getName()));
+    }
+
+    @GetMapping("/hall-tickets/{hallTicketId}/download")
+    @PreAuthorize("hasAuthority('HALL_TICKET_VIEW_OWN')")
+    public ResponseEntity<byte[]> downloadHallTicket(
+            @PathVariable Long hallTicketId,
+            Authentication authentication) {
+
+        byte[] pdf = hallTicketPdfService.generateHallTicketPdf(
+                hallTicketId,
+                authentication.getName());
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=HallTicket-" + hallTicketId + ".pdf"
+                )
+                .body(pdf);
     }
 }
