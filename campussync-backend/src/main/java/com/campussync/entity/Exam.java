@@ -63,6 +63,10 @@ public class Exam {
     @Column(name = "room_number", length = 50)
     private String roomNumber;
 
+    @Column(name = "max_marks", nullable = false)
+    @Builder.Default
+    private Integer maxMarks = 100;
+
     @Column(name = "active", nullable = false)
     @Builder.Default
     private boolean active = true;

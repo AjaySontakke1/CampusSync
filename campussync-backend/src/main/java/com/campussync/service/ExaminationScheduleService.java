@@ -75,6 +75,7 @@ public class ExaminationScheduleService {
                 .startTime(request.getStartTime())
                 .endTime(request.getEndTime())
                 .roomNumber(inputs.normalizedRoom())
+                .maxMarks(request.getMaxMarks() != null ? request.getMaxMarks() : 100)
                 .active(true)
                 .build();
 
@@ -106,6 +107,11 @@ public class ExaminationScheduleService {
         exam.setStartTime(request.getStartTime());
         exam.setEndTime(request.getEndTime());
         exam.setRoomNumber(inputs.normalizedRoom());
+        if (request.getMaxMarks() != null) {
+            exam.setMaxMarks(request.getMaxMarks());
+        } else if (exam.getMaxMarks() == null) {
+            exam.setMaxMarks(100);
+        }
 
         return mapToResponse(examRepository.save(exam));
     }
@@ -382,6 +388,7 @@ public class ExaminationScheduleService {
                 .startTime(exam.getStartTime())
                 .endTime(exam.getEndTime())
                 .roomNumber(exam.getRoomNumber())
+                .maxMarks(exam.getMaxMarks())
                 .active(exam.isActive())
                 .build();
     }

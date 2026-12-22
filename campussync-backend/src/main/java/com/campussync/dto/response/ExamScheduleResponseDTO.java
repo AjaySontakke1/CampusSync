@@ -45,5 +45,7 @@ public class ExamScheduleResponseDTO {
 
     private String roomNumber;
 
+    private Integer maxMarks;
+
     private boolean active;
 }

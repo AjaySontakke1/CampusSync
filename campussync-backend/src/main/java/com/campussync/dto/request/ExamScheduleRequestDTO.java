@@ -2,6 +2,7 @@ package com.campussync.dto.request;
 
 import com.campussync.enums.ExamType;
 import jakarta.validation.constraints.FutureOrPresent;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -61,4 +62,7 @@ public class ExamScheduleRequestDTO {
 
     @Size(max = 50, message = "Room number cannot exceed 50 characters")
     private String roomNumber;
+
+    @Min(value = 1, message = "Maximum marks must be at least 1")
+    private Integer maxMarks;
 }
