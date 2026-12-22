@@ -565,6 +565,18 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("HALL_TICKET_VIEW_OWN",
                         "View Own Hall Tickets", "EXAMINATION",
                         "View own published hall tickets"),
+                new PermissionDefinition("EXAM_RESULT_ENTRY_VIEW",
+                        "View Assigned Exam Results", "EXAMINATION",
+                        "View assigned examinations, eligible students, and entered marks"),
+                new PermissionDefinition("EXAM_RESULT_ENTRY_CREATE",
+                        "Enter Exam Marks", "EXAMINATION",
+                        "Enter examination marks for eligible students"),
+                new PermissionDefinition("EXAM_RESULT_ENTRY_UPDATE",
+                        "Update Draft Exam Marks", "EXAMINATION",
+                        "Update draft or rejected examination marks"),
+                new PermissionDefinition("EXAM_RESULT_ENTRY_SUBMIT",
+                        "Submit Exam Results", "EXAMINATION",
+                        "Submit completed examination marks for admin review"),
 
                 // Student Self-Service
                 new PermissionDefinition("TIMETABLE_VIEW_OWN",
@@ -769,7 +781,11 @@ public class AuthorizationSeedService {
                 "LECTURE_NOTE_VIEW",
                 "TEACHER_MY_ASSIGNMENTS_VIEW",
                 "TEACHER_LEAVE_VIEW",
-                "TEACHER_LEAVE_DECIDE"
+                "TEACHER_LEAVE_DECIDE",
+                "EXAM_RESULT_ENTRY_VIEW",
+                "EXAM_RESULT_ENTRY_CREATE",
+                "EXAM_RESULT_ENTRY_UPDATE",
+                "EXAM_RESULT_ENTRY_SUBMIT"
         ));
 
         // STUDENT

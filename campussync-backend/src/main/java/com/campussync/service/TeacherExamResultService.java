@@ -92,13 +92,7 @@ public class TeacherExamResultService {
         Exam exam = findActiveExam(examId);
         verifyTeacherAssigned(teacher, exam);
 
-        List<CourseEnrollment> enrollments = enrollmentRepository
-                .findByCourseAndSemesterAndAcademicYearAndDivisionAndActiveTrue(
-                        exam.getCourse(),
-                        exam.getSemester(),
-                        exam.getAcademicYear(),
-                        exam.getDivision()
-                );
+        List<CourseEnrollment> enrollments = findActiveEnrollmentsForExam(exam);
 
         Set<Long> enteredStudentIds = examResultRepository.findByExam(exam)
                 .stream()
@@ -106,19 +100,21 @@ public class TeacherExamResultService {
                 .collect(Collectors.toSet());
 
         return enrollments.stream()
-                .map(CourseEnrollment::getStudent)
                 .sorted(Comparator.comparing(
-                        Student::getRollNumber,
+                        enrollment -> enrollment.getStudent().getRollNumber(),
                         Comparator.nullsLast(String::compareToIgnoreCase)))
-                .map(student -> ExamStudentResponseDTO.builder()
-                        .studentId(student.getStudentId())
-                        .rollNumber(student.getRollNumber())
-                        .registrationNumber(student.getRegistrationNumber())
-                        .studentName(formatStudentName(student))
-                        .email(student.getUser() != null ? student.getUser().getEmail() : null)
-                        .division(student.getDivision())
-                        .marksAlreadyEntered(enteredStudentIds.contains(student.getStudentId()))
-                        .build())
+                .map(enrollment -> {
+                    Student student = enrollment.getStudent();
+                    return ExamStudentResponseDTO.builder()
+                            .studentId(student.getStudentId())
+                            .rollNumber(student.getRollNumber())
+                            .registrationNumber(student.getRegistrationNumber())
+                            .studentName(formatStudentName(student))
+                            .email(student.getUser() != null ? student.getUser().getEmail() : null)
+                            .division(enrollment.getDivision())
+                            .marksAlreadyEntered(enteredStudentIds.contains(student.getStudentId()))
+                            .build();
+                })
                 .toList();
     }
 
@@ -240,9 +236,28 @@ public class TeacherExamResultService {
         Exam exam = findActiveExam(examId);
         verifyTeacherAssigned(teacher, exam);
 
+        List<CourseEnrollment> enrollments = findActiveEnrollmentsForExam(exam);
+        if (enrollments.isEmpty()) {
+            throw new IllegalStateException(
+                    "No actively enrolled students found for this examination");
+        }
+
         List<ExamResult> examResults = examResultRepository.findByExam(exam);
         if (examResults.isEmpty()) {
             throw new IllegalStateException("No results entered to submit for this examination");
+        }
+
+        Set<Long> enteredStudentIds = examResults.stream()
+                .map(result -> result.getStudent().getStudentId())
+                .collect(Collectors.toSet());
+
+        boolean missingStudentResult = enrollments.stream()
+                .anyMatch(enrollment ->
+                        !enteredStudentIds.contains(enrollment.getStudent().getStudentId()));
+
+        if (missingStudentResult) {
+            throw new IllegalStateException(
+                    "Marks or ABSENT status must be entered for all eligible students before submission");
         }
 
         List<ExamResult> submittable = examResults.stream()
@@ -277,6 +292,16 @@ public class TeacherExamResultService {
     private Exam findActiveExam(Long examId) {
         return examRepository.findByExamIdAndActiveTrue(examId)
                 .orElseThrow(() -> new ResourceNotFoundException("Active examination not found"));
+    }
+
+    private List<CourseEnrollment> findActiveEnrollmentsForExam(Exam exam) {
+        return enrollmentRepository
+                .findByCourseAndSemesterAndAcademicYearAndDivisionAndActiveTrue(
+                        exam.getCourse(),
+                        exam.getSemester(),
+                        exam.getAcademicYear(),
+                        exam.getDivision()
+                );
     }
 
     private void verifyTeacherAssigned(Teacher teacher, Exam exam) {
