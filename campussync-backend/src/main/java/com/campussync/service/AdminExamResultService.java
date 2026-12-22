@@ -35,12 +35,7 @@ public class AdminExamResultService {
      */
     @Transactional(readOnly = true)
     public List<ExamMarksEntryResponseDTO> getPendingResults() {
-
-        return examResultRepository
-                .findByWorkflowStatusOrderBySubmittedAtAsc(ResultWorkflowStatus.SUBMITTED)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+        return getResultsByStatus(ResultWorkflowStatus.SUBMITTED);
     }
 
     /**
@@ -48,17 +43,23 @@ public class AdminExamResultService {
      */
     @Transactional(readOnly = true)
     public List<ExamMarksEntryResponseDTO> getPendingResultsByExam(Long examId) {
+        return getResultsByExamAndStatus(examId, ResultWorkflowStatus.SUBMITTED);
+    }
 
-        Exam exam = examRepository.findById(examId)
-                .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+    /**
+     * Returns all examination results currently in {@link ResultWorkflowStatus#APPROVED} status.
+     */
+    @Transactional(readOnly = true)
+    public List<ExamMarksEntryResponseDTO> getApprovedResults() {
+        return getResultsByStatus(ResultWorkflowStatus.APPROVED);
+    }
 
-        return examResultRepository
-                .findByExamAndWorkflowStatusOrderBySubmittedAtAsc(
-                        exam,
-                        ResultWorkflowStatus.SUBMITTED)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+    /**
+     * Returns approved examination results awaiting publication for the specified examination.
+     */
+    @Transactional(readOnly = true)
+    public List<ExamMarksEntryResponseDTO> getApprovedResultsByExam(Long examId) {
+        return getResultsByExamAndStatus(examId, ResultWorkflowStatus.APPROVED);
     }
 
     /**
@@ -100,6 +101,84 @@ public class AdminExamResultService {
                 normalizedReason,
                 adminEmail
         );
+    }
+
+    /**
+     * Publishes one {@link ResultWorkflowStatus#APPROVED} examination result.
+     */
+    public ExamMarksEntryResponseDTO publishResult(
+            Long resultId,
+            String adminEmail) {
+
+        findActiveAdmin(adminEmail);
+
+        ExamResult result = examResultRepository.findById(resultId)
+                .orElseThrow(() -> new ResourceNotFoundException("Examination result not found"));
+
+        if (result.getWorkflowStatus() != ResultWorkflowStatus.APPROVED) {
+            throw new IllegalStateException("Only APPROVED results can be published");
+        }
+
+        markResultPublished(result, LocalDateTime.now());
+        return mapToResponse(examResultRepository.save(result));
+    }
+
+    /**
+     * Publishes all {@link ResultWorkflowStatus#APPROVED} results for the given examination.
+     */
+    public List<ExamMarksEntryResponseDTO> publishAllApprovedResults(
+            Long examId,
+            String adminEmail) {
+
+        findActiveAdmin(adminEmail);
+
+        Exam exam = examRepository.findById(examId)
+                .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+
+        List<ExamResult> results = examResultRepository
+                .findByExamAndWorkflowStatus(exam, ResultWorkflowStatus.APPROVED);
+
+        if (results.isEmpty()) {
+            throw new IllegalStateException("No approved results available for publication");
+        }
+
+        LocalDateTime publishedAt = LocalDateTime.now();
+        for (ExamResult result : results) {
+            markResultPublished(result, publishedAt);
+        }
+
+        return examResultRepository.saveAll(results)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    private List<ExamMarksEntryResponseDTO> getResultsByStatus(ResultWorkflowStatus status) {
+        return examResultRepository
+                .findByWorkflowStatusOrderBySubmittedAtAsc(status)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    private List<ExamMarksEntryResponseDTO> getResultsByExamAndStatus(
+            Long examId,
+            ResultWorkflowStatus status) {
+
+        Exam exam = examRepository.findById(examId)
+                .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+
+        return examResultRepository
+                .findByExamAndWorkflowStatusOrderBySubmittedAtAsc(exam, status)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    private void markResultPublished(ExamResult result, LocalDateTime publishedAt) {
+        result.setWorkflowStatus(ResultWorkflowStatus.PUBLISHED);
+        result.setPublished(true);
+        result.setPublishedAt(publishedAt);
     }
 
     private ExamMarksEntryResponseDTO applyReviewDecision(

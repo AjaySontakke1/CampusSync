@@ -65,4 +65,44 @@ public class AdminExamResultController {
                 )
         );
     }
+
+    @GetMapping("/approved")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_PUBLISH_VIEW')")
+    public ResponseEntity<List<ExamMarksEntryResponseDTO>> getApprovedResults() {
+
+        return ResponseEntity.ok(adminExamResultService.getApprovedResults());
+    }
+
+    @GetMapping("/exams/{examId}/approved")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_PUBLISH_VIEW')")
+    public ResponseEntity<List<ExamMarksEntryResponseDTO>> getApprovedResultsByExam(
+            @PathVariable Long examId) {
+
+        return ResponseEntity.ok(adminExamResultService.getApprovedResultsByExam(examId));
+    }
+
+    @PutMapping("/{resultId}/publish")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_PUBLISH')")
+    public ResponseEntity<ExamMarksEntryResponseDTO> publishResult(
+            @PathVariable Long resultId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                adminExamResultService.publishResult(resultId, authentication.getName())
+        );
+    }
+
+    @PutMapping("/exams/{examId}/publish")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_PUBLISH')")
+    public ResponseEntity<List<ExamMarksEntryResponseDTO>> publishAllResults(
+            @PathVariable Long examId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                adminExamResultService.publishAllApprovedResults(
+                        examId,
+                        authentication.getName()
+                )
+        );
+    }
 }

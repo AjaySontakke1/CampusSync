@@ -367,6 +367,12 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_RESULT_REVIEW_REJECT",
                         "Reject Submitted Exam Results", "EXAMINATION",
                         "Reject teacher-submitted examination results for correction"),
+                new PermissionDefinition("EXAM_RESULT_PUBLISH_VIEW",
+                        "View Approved Exam Results", "EXAMINATION",
+                        "View approved examination results awaiting publication"),
+                new PermissionDefinition("EXAM_RESULT_PUBLISH",
+                        "Publish Exam Results", "EXAMINATION",
+                        "Publish approved examination results to students and parents"),
 
                 // Notices
                 new PermissionDefinition("NOTICE_CREATE", "Create Notice",
@@ -640,6 +646,8 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_REVIEW_VIEW",
                 "EXAM_RESULT_REVIEW_APPROVE",
                 "EXAM_RESULT_REVIEW_REJECT",
+                "EXAM_RESULT_PUBLISH_VIEW",
+                "EXAM_RESULT_PUBLISH",
                 "NOTICE_VIEW",
                 "NOTICE_PUBLISH",
                 "SEMESTER_OFFERING_VIEW",
@@ -720,7 +728,9 @@ public class AuthorizationSeedService {
                 "EXAM_SUBJECT_HISTORY_VIEW",
                 "EXAM_RESULT_REVIEW_VIEW",
                 "EXAM_RESULT_REVIEW_APPROVE",
-                "EXAM_RESULT_REVIEW_REJECT"
+                "EXAM_RESULT_REVIEW_REJECT",
+                "EXAM_RESULT_PUBLISH_VIEW",
+                "EXAM_RESULT_PUBLISH"
         ));
 
         // EXAM STAFF
@@ -728,7 +738,8 @@ public class AuthorizationSeedService {
                 "EXAM_SESSION_VIEW",
                 "EXAM_FORM_VIEW",
                 "EXAM_SUBJECT_HISTORY_VIEW",
-                "EXAM_RESULT_REVIEW_VIEW"
+                "EXAM_RESULT_REVIEW_VIEW",
+                "EXAM_RESULT_PUBLISH_VIEW"
         ));
 
         // DEPARTMENT ADMIN

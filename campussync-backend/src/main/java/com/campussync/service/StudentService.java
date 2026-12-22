@@ -170,7 +170,7 @@ public class StudentService {
         Student student = studentRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException("Student profile not found"));
 
-        List<ExamResult> results = examResultRepository.findByStudent(student);
+        List<ExamResult> results = examResultRepository.findByStudentAndPublishedTrue(student);
 
         return results.stream()
                 .map(result -> ExamResultResponseDTO.builder()

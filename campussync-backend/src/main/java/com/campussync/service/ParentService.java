@@ -170,7 +170,7 @@ public class ParentService {
                 .orElseThrow(() -> new RuntimeException("Student not found"));
 
         List<ExamResult> results =
-                examResultRepository.findByStudent(student);
+                examResultRepository.findByStudentAndPublishedTrue(student);
 
         return results.stream()
                 .map(result -> ExamResultResponseDTO.builder()
