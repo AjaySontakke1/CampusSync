@@ -33,4 +33,18 @@ public interface ExamResultRepository extends JpaRepository<ExamResult, Long> {
             Long resultId,
             Exam exam
     );
+
+    List<ExamResult> findByWorkflowStatusOrderBySubmittedAtAsc(
+            ResultWorkflowStatus workflowStatus
+    );
+
+    List<ExamResult> findByExamAndWorkflowStatusOrderBySubmittedAtAsc(
+            Exam exam,
+            ResultWorkflowStatus workflowStatus
+    );
+
+    Optional<ExamResult> findByResultIdAndWorkflowStatus(
+            Long resultId,
+            ResultWorkflowStatus workflowStatus
+    );
 }
