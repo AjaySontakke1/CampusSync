@@ -358,6 +358,15 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_SUBJECT_HISTORY_VIEW",
                         "View Examination Subject Correction History", "EXAMINATION",
                         "View examination form subject correction history"),
+                new PermissionDefinition("EXAM_RESULT_REVIEW_VIEW",
+                        "View Submitted Exam Results", "EXAMINATION",
+                        "View submitted examination results awaiting review"),
+                new PermissionDefinition("EXAM_RESULT_REVIEW_APPROVE",
+                        "Approve Submitted Exam Results", "EXAMINATION",
+                        "Approve teacher-submitted examination results"),
+                new PermissionDefinition("EXAM_RESULT_REVIEW_REJECT",
+                        "Reject Submitted Exam Results", "EXAMINATION",
+                        "Reject teacher-submitted examination results for correction"),
 
                 // Notices
                 new PermissionDefinition("NOTICE_CREATE", "Create Notice",
@@ -628,6 +637,9 @@ public class AuthorizationSeedService {
                 "EXAM_FORM_REVIEW",
                 "EXAM_SESSION_VIEW",
                 "EXAM_SUBJECT_HISTORY_VIEW",
+                "EXAM_RESULT_REVIEW_VIEW",
+                "EXAM_RESULT_REVIEW_APPROVE",
+                "EXAM_RESULT_REVIEW_REJECT",
                 "NOTICE_VIEW",
                 "NOTICE_PUBLISH",
                 "SEMESTER_OFFERING_VIEW",
@@ -705,14 +717,18 @@ public class AuthorizationSeedService {
                 "EXAM_FORM_VIEW",
                 "EXAM_FORM_REVIEW",
                 "EXAM_SUBJECT_CORRECT",
-                "EXAM_SUBJECT_HISTORY_VIEW"
+                "EXAM_SUBJECT_HISTORY_VIEW",
+                "EXAM_RESULT_REVIEW_VIEW",
+                "EXAM_RESULT_REVIEW_APPROVE",
+                "EXAM_RESULT_REVIEW_REJECT"
         ));
 
         // EXAM STAFF
         mappings.put("EXAM_STAFF", List.of(
                 "EXAM_SESSION_VIEW",
                 "EXAM_FORM_VIEW",
-                "EXAM_SUBJECT_HISTORY_VIEW"
+                "EXAM_SUBJECT_HISTORY_VIEW",
+                "EXAM_RESULT_REVIEW_VIEW"
         ));
 
         // DEPARTMENT ADMIN
