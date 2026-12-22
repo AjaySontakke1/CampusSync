@@ -251,13 +251,18 @@ public class TeacherExamResultService {
                 .map(result -> result.getStudent().getStudentId())
                 .collect(Collectors.toSet());
 
-        boolean missingStudentResult = enrollments.stream()
-                .anyMatch(enrollment ->
-                        !enteredStudentIds.contains(enrollment.getStudent().getStudentId()));
+        List<String> missingRollNumbers = enrollments.stream()
+                .map(CourseEnrollment::getStudent)
+                .filter(student -> !enteredStudentIds.contains(student.getStudentId()))
+                .map(student -> student.getRollNumber() != null
+                        ? student.getRollNumber()
+                        : "ID-" + student.getStudentId())
+                .sorted()
+                .toList();
 
-        if (missingStudentResult) {
+        if (!missingRollNumbers.isEmpty()) {
             throw new IllegalStateException(
-                    "Marks or ABSENT status must be entered for all eligible students before submission");
+                    "Marks are missing for students: " + String.join(", ", missingRollNumbers));
         }
 
         List<ExamResult> submittable = examResults.stream()
