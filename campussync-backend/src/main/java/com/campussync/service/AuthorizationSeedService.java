@@ -598,6 +598,18 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_RESULT_CORRECTION_REGISTER",
                         "Register Result Correction Request", "EXAMINATION",
                         "Register offline examination result correction requests"),
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_REVIEW_VIEW",
+                        "View Result Correction Review Queue", "EXAMINATION",
+                        "View examination result correction requests awaiting review"),
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_REVIEW_START",
+                        "Start Result Correction Review", "EXAMINATION",
+                        "Move pending examination result correction requests into review"),
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_REVIEW_APPROVE",
+                        "Approve Result Correction Request", "EXAMINATION",
+                        "Approve reviewed examination result correction requests"),
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_REVIEW_REJECT",
+                        "Reject Result Correction Request", "EXAMINATION",
+                        "Reject reviewed examination result correction requests with remarks"),
 
                 // Student Self-Service
                 new PermissionDefinition("TIMETABLE_VIEW_OWN",
@@ -655,6 +667,10 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_PUBLISH_VIEW",
                 "EXAM_RESULT_PUBLISH",
                 "EXAM_RESULT_CORRECTION_VIEW",
+                "EXAM_RESULT_CORRECTION_REVIEW_VIEW",
+                "EXAM_RESULT_CORRECTION_REVIEW_START",
+                "EXAM_RESULT_CORRECTION_REVIEW_APPROVE",
+                "EXAM_RESULT_CORRECTION_REVIEW_REJECT",
                 "NOTICE_VIEW",
                 "NOTICE_PUBLISH",
                 "SEMESTER_OFFERING_VIEW",
@@ -739,7 +755,11 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_PUBLISH_VIEW",
                 "EXAM_RESULT_PUBLISH",
                 "EXAM_RESULT_CORRECTION_VIEW",
-                "EXAM_RESULT_CORRECTION_REGISTER"
+                "EXAM_RESULT_CORRECTION_REGISTER",
+                "EXAM_RESULT_CORRECTION_REVIEW_VIEW",
+                "EXAM_RESULT_CORRECTION_REVIEW_START",
+                "EXAM_RESULT_CORRECTION_REVIEW_APPROVE",
+                "EXAM_RESULT_CORRECTION_REVIEW_REJECT"
         ));
 
         // EXAM STAFF
@@ -750,7 +770,9 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_REVIEW_VIEW",
                 "EXAM_RESULT_PUBLISH_VIEW",
                 "EXAM_RESULT_CORRECTION_VIEW",
-                "EXAM_RESULT_CORRECTION_REGISTER"
+                "EXAM_RESULT_CORRECTION_REGISTER",
+                "EXAM_RESULT_CORRECTION_REVIEW_VIEW",
+                "EXAM_RESULT_CORRECTION_REVIEW_START"
         ));
 
         // DEPARTMENT ADMIN
