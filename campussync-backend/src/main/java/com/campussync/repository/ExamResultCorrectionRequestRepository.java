@@ -28,6 +28,14 @@ public interface ExamResultCorrectionRequestRepository
             ResultCorrectionRequestStatus status
     );
 
+    List<ExamResultCorrectionRequest> findByStatusOrderByCreatedAtAsc(
+            ResultCorrectionRequestStatus status
+    );
+
+    List<ExamResultCorrectionRequest> findByStatusInOrderByCreatedAtAsc(
+            List<ResultCorrectionRequestStatus> statuses
+    );
+
     Optional<ExamResultCorrectionRequest> findByRequestNumber(
             String requestNumber
     );
