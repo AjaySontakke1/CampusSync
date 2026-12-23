@@ -22,6 +22,12 @@ public interface ExamResultCorrectionRequestRepository
             ResultCorrectionRequestStatus status
     );
 
+    List<ExamResultCorrectionRequest> findAllByOrderByCreatedAtDesc();
+
+    List<ExamResultCorrectionRequest> findByStatusOrderByCreatedAtDesc(
+            ResultCorrectionRequestStatus status
+    );
+
     Optional<ExamResultCorrectionRequest> findByRequestNumber(
             String requestNumber
     );

@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -75,6 +76,35 @@ public class ExamResultCorrectionRequestService {
                 .build();
 
         return mapToResponse(correctionRequestRepository.save(correctionRequest));
+    }
+
+    /**
+     * Returns all registered result correction requests, optionally filtered by status.
+     */
+    @Transactional(readOnly = true)
+    public List<ExamResultCorrectionRequestResponseDTO> getCorrectionRequests(
+            ResultCorrectionRequestStatus status) {
+
+        List<ExamResultCorrectionRequest> requests = (status == null)
+                ? correctionRequestRepository.findAllByOrderByCreatedAtDesc()
+                : correctionRequestRepository.findByStatusOrderByCreatedAtDesc(status);
+
+        return requests.stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    /**
+     * Returns one registered result correction request by ID.
+     */
+    @Transactional(readOnly = true)
+    public ExamResultCorrectionRequestResponseDTO getCorrectionRequestById(Long requestId) {
+
+        ExamResultCorrectionRequest request = correctionRequestRepository.findById(requestId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Result correction request not found"));
+
+        return mapToResponse(request);
     }
 
     private User findActiveStaff(String email) {

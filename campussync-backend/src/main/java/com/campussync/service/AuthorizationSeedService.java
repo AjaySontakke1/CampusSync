@@ -592,6 +592,12 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_RESULT_ENTRY_SUBMIT",
                         "Submit Exam Results", "EXAMINATION",
                         "Submit completed examination marks for admin review"),
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_VIEW",
+                        "View Result Correction Requests", "EXAMINATION",
+                        "View registered examination result correction requests"),
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_CREATE",
+                        "Register Result Correction Request", "EXAMINATION",
+                        "Register offline examination result correction requests"),
 
                 // Student Self-Service
                 new PermissionDefinition("TIMETABLE_VIEW_OWN",
@@ -648,6 +654,7 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_REVIEW_REJECT",
                 "EXAM_RESULT_PUBLISH_VIEW",
                 "EXAM_RESULT_PUBLISH",
+                "EXAM_RESULT_CORRECTION_VIEW",
                 "NOTICE_VIEW",
                 "NOTICE_PUBLISH",
                 "SEMESTER_OFFERING_VIEW",
@@ -730,7 +737,9 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_REVIEW_APPROVE",
                 "EXAM_RESULT_REVIEW_REJECT",
                 "EXAM_RESULT_PUBLISH_VIEW",
-                "EXAM_RESULT_PUBLISH"
+                "EXAM_RESULT_PUBLISH",
+                "EXAM_RESULT_CORRECTION_VIEW",
+                "EXAM_RESULT_CORRECTION_CREATE"
         ));
 
         // EXAM STAFF
@@ -739,7 +748,9 @@ public class AuthorizationSeedService {
                 "EXAM_FORM_VIEW",
                 "EXAM_SUBJECT_HISTORY_VIEW",
                 "EXAM_RESULT_REVIEW_VIEW",
-                "EXAM_RESULT_PUBLISH_VIEW"
+                "EXAM_RESULT_PUBLISH_VIEW",
+                "EXAM_RESULT_CORRECTION_VIEW",
+                "EXAM_RESULT_CORRECTION_CREATE"
         ));
 
         // DEPARTMENT ADMIN
