@@ -38,7 +38,7 @@ public class AdminExamResultCorrectionReviewController {
     }
 
     @PutMapping("/{requestId}/start-review")
-    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_REVIEW_START')")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_REVIEW_MANAGE')")
     public ResponseEntity<ExamResultCorrectionRequestResponseDTO> startReview(
             @PathVariable Long requestId,
             Authentication authentication) {
@@ -52,7 +52,7 @@ public class AdminExamResultCorrectionReviewController {
     }
 
     @PutMapping("/{requestId}/approve")
-    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_REVIEW_APPROVE')")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_REVIEW_MANAGE')")
     public ResponseEntity<ExamResultCorrectionRequestResponseDTO> approveRequest(
             @PathVariable Long requestId,
             @Valid @RequestBody(required = false) ExamResultCorrectionReviewRequestDTO reviewDTO,
@@ -68,7 +68,7 @@ public class AdminExamResultCorrectionReviewController {
     }
 
     @PutMapping("/{requestId}/reject")
-    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_REVIEW_REJECT')")
+    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_REVIEW_MANAGE')")
     public ResponseEntity<ExamResultCorrectionRequestResponseDTO> rejectRequest(
             @PathVariable Long requestId,
             @Valid @RequestBody ExamResultCorrectionReviewRequestDTO reviewDTO,
