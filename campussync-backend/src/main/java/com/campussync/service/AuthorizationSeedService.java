@@ -595,7 +595,7 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_RESULT_CORRECTION_VIEW",
                         "View Result Correction Requests", "EXAMINATION",
                         "View registered examination result correction requests"),
-                new PermissionDefinition("EXAM_RESULT_CORRECTION_CREATE",
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_REGISTER",
                         "Register Result Correction Request", "EXAMINATION",
                         "Register offline examination result correction requests"),
 
@@ -739,7 +739,7 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_PUBLISH_VIEW",
                 "EXAM_RESULT_PUBLISH",
                 "EXAM_RESULT_CORRECTION_VIEW",
-                "EXAM_RESULT_CORRECTION_CREATE"
+                "EXAM_RESULT_CORRECTION_REGISTER"
         ));
 
         // EXAM STAFF
@@ -750,7 +750,7 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_REVIEW_VIEW",
                 "EXAM_RESULT_PUBLISH_VIEW",
                 "EXAM_RESULT_CORRECTION_VIEW",
-                "EXAM_RESULT_CORRECTION_CREATE"
+                "EXAM_RESULT_CORRECTION_REGISTER"
         ));
 
         // DEPARTMENT ADMIN

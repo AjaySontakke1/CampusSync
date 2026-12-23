@@ -25,41 +25,43 @@ import java.util.List;
  * offline examination result correction requests.
  */
 @RestController
-@RequestMapping("/api/admin/exam-result-corrections")
+@RequestMapping("/api/admin/result-correction-requests")
 @RequiredArgsConstructor
-public class AdminExamResultCorrectionController {
+public class AdminExamResultCorrectionRequestController {
 
     private final ExamResultCorrectionRequestService correctionRequestService;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_CREATE')")
-    public ResponseEntity<ExamResultCorrectionRequestResponseDTO> registerCorrectionRequest(
-            @Valid @RequestBody ExamResultCorrectionRequestDTO request,
+    @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_REGISTER')")
+    public ResponseEntity<ExamResultCorrectionRequestResponseDTO> registerRequest(
+            @Valid @RequestBody ExamResultCorrectionRequestDTO requestDTO,
             Authentication authentication) {
 
-        ExamResultCorrectionRequestResponseDTO response =
+        return ResponseEntity.status(HttpStatus.CREATED).body(
                 correctionRequestService.registerCorrectionRequest(
-                        request,
+                        requestDTO,
                         authentication.getName()
-                );
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+                )
+        );
     }
 
     @GetMapping
     @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_VIEW')")
-    public ResponseEntity<List<ExamResultCorrectionRequestResponseDTO>> getCorrectionRequests(
+    public ResponseEntity<List<ExamResultCorrectionRequestResponseDTO>> getRequests(
             @RequestParam(required = false) ResultCorrectionRequestStatus status) {
 
-        return ResponseEntity.ok(correctionRequestService.getCorrectionRequests(status));
+        return ResponseEntity.ok(
+                correctionRequestService.getCorrectionRequests(status)
+        );
     }
 
     @GetMapping("/{requestId}")
     @PreAuthorize("hasAuthority('EXAM_RESULT_CORRECTION_VIEW')")
-    public ResponseEntity<ExamResultCorrectionRequestResponseDTO> getCorrectionRequestById(
+    public ResponseEntity<ExamResultCorrectionRequestResponseDTO> getRequestById(
             @PathVariable Long requestId) {
 
         return ResponseEntity.ok(
-                correctionRequestService.getCorrectionRequestById(requestId));
+                correctionRequestService.getCorrectionRequestById(requestId)
+        );
     }
 }
