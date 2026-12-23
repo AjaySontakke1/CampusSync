@@ -14,6 +14,10 @@ import java.time.LocalDateTime;
         @UniqueConstraint(
             name = "uk_result_correction_request_number",
             columnNames = "request_number"
+        ),
+        @UniqueConstraint(
+            name = "uk_physical_application_number",
+            columnNames = "physical_application_number"
         )
     }
 )
