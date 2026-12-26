@@ -50,7 +50,7 @@ public class TeacherExamResultService {
     private final CourseEnrollmentRepository enrollmentRepository;
     private final StudentRepository studentRepository;
 
-    private record MarksEvaluation(
+    public record MarksEvaluation(
             Integer marksObtained,
             ResultStatus status,
             String grade
@@ -383,6 +383,29 @@ public class TeacherExamResultService {
                     "Marks obtained cannot exceed maximum marks (" + maxMarks + ")");
         }
 
+        return evaluateScoredMarks(marks, maxMarks);
+    }
+
+    /**
+     * Validates and evaluates corrected numeric marks using the standard grading rules.
+     */
+    public MarksEvaluation evaluateCorrectedMarks(
+            Integer marks,
+            Integer maxMarks) {
+
+        if (maxMarks == null || maxMarks <= 0) {
+            throw new IllegalArgumentException("Maximum marks must be positive");
+        }
+
+        if (marks == null || marks < 0 || marks > maxMarks) {
+            throw new IllegalArgumentException(
+                    "Corrected marks must be between 0 and " + maxMarks);
+        }
+
+        return evaluateScoredMarks(marks, maxMarks);
+    }
+
+    private MarksEvaluation evaluateScoredMarks(int marks, int maxMarks) {
         double percentage = (marks * 100.0) / maxMarks;
         ResultStatus status = percentage >= PASS_PERCENTAGE
                 ? ResultStatus.PASS

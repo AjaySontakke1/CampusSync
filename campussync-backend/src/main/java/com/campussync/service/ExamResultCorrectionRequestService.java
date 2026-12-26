@@ -1,16 +1,20 @@
 package com.campussync.service;
 
+import com.campussync.dto.request.ExamResultCorrectionDTO;
 import com.campussync.dto.request.ExamResultCorrectionRequestDTO;
 import com.campussync.dto.request.ExamResultCorrectionReviewRequestDTO;
+import com.campussync.dto.response.ExamResultCorrectionHistoryResponseDTO;
 import com.campussync.dto.response.ExamResultCorrectionRequestResponseDTO;
 import com.campussync.entity.Exam;
 import com.campussync.entity.ExamResult;
+import com.campussync.entity.ExamResultCorrectionHistory;
 import com.campussync.entity.ExamResultCorrectionRequest;
 import com.campussync.entity.Student;
 import com.campussync.entity.User;
 import com.campussync.enums.ResultCorrectionRequestStatus;
 import com.campussync.enums.ResultWorkflowStatus;
 import com.campussync.exception.ResourceNotFoundException;
+import com.campussync.repository.ExamResultCorrectionHistoryRepository;
 import com.campussync.repository.ExamResultCorrectionRequestRepository;
 import com.campussync.repository.ExamResultRepository;
 import com.campussync.repository.UserRepository;
@@ -33,8 +37,10 @@ import java.util.UUID;
 public class ExamResultCorrectionRequestService {
 
     private final ExamResultCorrectionRequestRepository correctionRequestRepository;
+    private final ExamResultCorrectionHistoryRepository historyRepository;
     private final ExamResultRepository examResultRepository;
     private final UserRepository userRepository;
+    private final TeacherExamResultService teacherExamResultService;
 
     /**
      * Registers a new offline result correction request for a published examination result.
@@ -182,6 +188,95 @@ public class ExamResultCorrectionRequestService {
         );
     }
 
+    /**
+     * Corrects a published examination result for an APPROVED request,
+     * preserves previous values in append-only history, and marks the request CORRECTED.
+     */
+    public ExamResultCorrectionHistoryResponseDTO correctPublishedResult(
+            Long requestId,
+            ExamResultCorrectionDTO correctionDTO,
+            String staffEmail) {
+
+        if (correctionDTO == null) {
+            throw new IllegalArgumentException("Correction details are required");
+        }
+
+        User staff = findActiveStaff(staffEmail);
+        ExamResultCorrectionRequest request = findRequestOrThrow(requestId);
+
+        if (request.getStatus() != ResultCorrectionRequestStatus.APPROVED) {
+            throw new IllegalStateException(
+                    "Only approved correction requests can be corrected");
+        }
+
+        ExamResult result = request.getExamResult();
+        if (!result.isPublished()
+                || result.getWorkflowStatus() != ResultWorkflowStatus.PUBLISHED) {
+            throw new IllegalStateException(
+                    "Only published results can be corrected");
+        }
+
+        if (correctionDTO.getCorrectionReason() == null
+                || correctionDTO.getCorrectionReason().isBlank()) {
+            throw new IllegalArgumentException("Correction reason is required");
+        }
+
+        String reason = correctionDTO.getCorrectionReason().trim();
+        if (reason.length() > 1000) {
+            throw new IllegalArgumentException(
+                    "Correction reason cannot exceed 1000 characters");
+        }
+
+        TeacherExamResultService.MarksEvaluation evaluation =
+                teacherExamResultService.evaluateCorrectedMarks(
+                        correctionDTO.getNewMarks(),
+                        result.getMaxMarks()
+                );
+
+        ExamResultCorrectionHistory history =
+                ExamResultCorrectionHistory.builder()
+                        .examResult(result)
+                        .correctionRequest(request)
+                        .oldMarks(result.getMarksObtained())
+                        .newMarks(evaluation.marksObtained())
+                        .oldGrade(result.getGrade())
+                        .newGrade(evaluation.grade())
+                        .oldStatus(result.getStatus() != null ? result.getStatus().name() : null)
+                        .newStatus(evaluation.status().name())
+                        .correctionReason(reason)
+                        .correctedBy(staff)
+                        .build();
+
+        result.setMarksObtained(evaluation.marksObtained());
+        result.setGrade(evaluation.grade());
+        result.setStatus(evaluation.status());
+
+        request.setStatus(ResultCorrectionRequestStatus.CORRECTED);
+
+        ExamResultCorrectionHistory savedHistory = historyRepository.save(history);
+        examResultRepository.save(result);
+        correctionRequestRepository.save(request);
+
+        return mapToHistoryResponse(savedHistory);
+    }
+
+    /**
+     * Returns append-only correction history for an examination result, newest first.
+     */
+    @Transactional(readOnly = true)
+    public List<ExamResultCorrectionHistoryResponseDTO> getCorrectionHistory(Long resultId) {
+
+        ExamResult result = examResultRepository.findById(resultId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Examination result not found"));
+
+        return historyRepository
+                .findByExamResultOrderByCorrectedAtDesc(result)
+                .stream()
+                .map(this::mapToHistoryResponse)
+                .toList();
+    }
+
     private ExamResultCorrectionRequestResponseDTO updateReviewStatus(
             Long requestId,
             ResultCorrectionRequestStatus expectedCurrentStatus,
@@ -276,6 +371,26 @@ public class ExamResultCorrectionRequestService {
                 .reviewRemarks(request.getReviewRemarks())
                 .reviewedBy(formatFullName(request.getReviewedBy()))
                 .reviewedAt(request.getReviewedAt())
+                .build();
+    }
+
+    private ExamResultCorrectionHistoryResponseDTO mapToHistoryResponse(
+            ExamResultCorrectionHistory history) {
+
+        return ExamResultCorrectionHistoryResponseDTO.builder()
+                .historyId(history.getHistoryId())
+                .examResultId(history.getExamResult().getResultId())
+                .correctionRequestId(history.getCorrectionRequest().getRequestId())
+                .oldMarks(history.getOldMarks())
+                .newMarks(history.getNewMarks())
+                .maxMarks(history.getExamResult().getMaxMarks())
+                .oldGrade(history.getOldGrade())
+                .newGrade(history.getNewGrade())
+                .oldStatus(history.getOldStatus())
+                .newStatus(history.getNewStatus())
+                .correctionReason(history.getCorrectionReason())
+                .correctedBy(formatFullName(history.getCorrectedBy()))
+                .correctedAt(history.getCorrectedAt())
                 .build();
     }
 
