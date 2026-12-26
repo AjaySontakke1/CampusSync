@@ -53,6 +53,10 @@ public class Student {
     private String address;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "admission_category_id")
+    private AdmissionCategory admissionCategory;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
     private Parent parent;
 

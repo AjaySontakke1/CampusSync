@@ -56,5 +56,7 @@ public class AdminStudentUpdateRequestDTO {
     @Size(max = 500, message = "Address cannot exceed 500 characters")
     private String address;
 
+    private Long admissionCategoryId;
+
     private Long parentId;
 }

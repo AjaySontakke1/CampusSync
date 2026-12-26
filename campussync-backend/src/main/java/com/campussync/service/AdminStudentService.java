@@ -3,6 +3,7 @@ package com.campussync.service;
 import com.campussync.dto.request.AdminStudentCreateRequestDTO;
 import com.campussync.dto.request.AdminStudentUpdateRequestDTO;
 import com.campussync.dto.response.AdminStudentResponseDTO;
+import com.campussync.entity.AdmissionCategory;
 import com.campussync.entity.Course;
 import com.campussync.entity.Parent;
 import com.campussync.entity.Semester;
@@ -13,6 +14,7 @@ import com.campussync.entity.UserRole;
 import com.campussync.enums.Role;
 import com.campussync.enums.TokenType;
 import com.campussync.event.PasswordSetupEmailEvent;
+import com.campussync.repository.AdmissionCategoryRepository;
 import com.campussync.repository.CourseRepository;
 import com.campussync.repository.ParentRepository;
 import com.campussync.repository.SemesterRepository;
@@ -43,6 +45,7 @@ public class AdminStudentService {
     private final CourseRepository courseRepository;
     private final SemesterRepository semesterRepository;
     private final ParentRepository parentRepository;
+    private final AdmissionCategoryRepository admissionCategoryRepository;
     private final SystemRoleRepository systemRoleRepository;
     private final UserRoleRepository userRoleRepository;
     private final VerificationTokenService tokenService;
@@ -76,6 +79,8 @@ public class AdminStudentService {
         Course course = resolveActiveCourse(request.getCourseId());
         Semester semester = resolveActiveSemesterForCourse(request.getSemesterId(), course);
         Parent parent = resolveActiveParentIfProvided(request.getParentId());
+        AdmissionCategory category =
+                resolveActiveAdmissionCategoryIfProvided(request.getAdmissionCategoryId());
 
         User actingAdmin = userRepository.findByEmail(adminEmail).orElse(null);
 
@@ -104,6 +109,7 @@ public class AdminStudentService {
                 .dateOfBirth(request.getDateOfBirth())
                 .phone(cleanOptional(request.getPhone()))
                 .address(cleanOptional(request.getAddress()))
+                .admissionCategory(category)
                 .parent(parent)
                 .build();
 
@@ -152,6 +158,8 @@ public class AdminStudentService {
         Course course = resolveActiveCourse(request.getCourseId());
         Semester semester = resolveActiveSemesterForCourse(request.getSemesterId(), course);
         Parent parent = resolveActiveParentIfProvided(request.getParentId());
+        AdmissionCategory category =
+                resolveActiveAdmissionCategoryIfProvided(request.getAdmissionCategoryId());
 
         user.setUsername(username);
         user.setFirstName(request.getFirstName().trim());
@@ -167,6 +175,9 @@ public class AdminStudentService {
         student.setDateOfBirth(request.getDateOfBirth());
         student.setPhone(cleanOptional(request.getPhone()));
         student.setAddress(cleanOptional(request.getAddress()));
+        if (category != null) {
+            student.setAdmissionCategory(category);
+        }
         if (parent != null) {
             student.setParent(parent);
         }
@@ -246,6 +257,20 @@ public class AdminStudentService {
             throw new IllegalArgumentException("Cannot link an inactive parent account");
         }
         return parent;
+    }
+
+    private AdmissionCategory resolveActiveAdmissionCategoryIfProvided(Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        AdmissionCategory category = admissionCategoryRepository.findById(categoryId)
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Admission category not found: " + categoryId));
+        if (!category.isActive()) {
+            throw new IllegalArgumentException(
+                    "Admission category is inactive: " + category.getCategoryCode());
+        }
+        return category;
     }
 
     private void ensureStudentRoleAssigned(User studentUser, User actingAdmin) {
