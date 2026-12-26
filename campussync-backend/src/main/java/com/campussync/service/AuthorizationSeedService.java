@@ -290,6 +290,9 @@ public class AuthorizationSeedService {
                         "STUDENT", "View student records"),
                 new PermissionDefinition("STUDENT_UPDATE", "Update Student",
                         "STUDENT", "Update student records"),
+                new PermissionDefinition("ADMISSION_CATEGORY_MANAGE",
+                        "Manage Admission Categories", "STUDENT",
+                        "Create, view, update and deactivate admission categories"),
 
                 // Teacher management
                 new PermissionDefinition("TEACHER_CREATE", "Create Teacher",
@@ -649,6 +652,7 @@ public class AuthorizationSeedService {
         mappings.put("PRINCIPAL", List.of(
                 "USER_VIEW",
                 "STUDENT_VIEW",
+                "ADMISSION_CATEGORY_MANAGE",
                 "TEACHER_VIEW",
                 "DEPARTMENT_VIEW",
                 "COURSE_VIEW",
@@ -681,6 +685,7 @@ public class AuthorizationSeedService {
                 "STUDENT_CREATE",
                 "STUDENT_VIEW",
                 "STUDENT_UPDATE",
+                "ADMISSION_CATEGORY_MANAGE",
                 "TEACHER_CREATE",
                 "TEACHER_VIEW",
                 "TEACHER_UPDATE",

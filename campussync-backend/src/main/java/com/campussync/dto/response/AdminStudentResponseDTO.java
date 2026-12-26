@@ -28,6 +28,8 @@ public class AdminStudentResponseDTO {
     private String courseName;
     private Long semesterId;
     private String semesterName;
+    private Long admissionCategoryId;
+    private String admissionCategoryName;
     private String division;
     private int admissionYear;
     private LocalDate dateOfBirth;

@@ -312,6 +312,7 @@ public class AdminStudentService {
         User user = student.getUser();
         Course course = student.getCourse();
         Semester semester = student.getSemester();
+        AdmissionCategory category = student.getAdmissionCategory();
         Parent parent = student.getParent();
 
         String parentName = parent != null
@@ -332,6 +333,12 @@ public class AdminStudentService {
                 .courseName(course.getCourseName())
                 .semesterId(semester.getSemesterId())
                 .semesterName(semester.getSemesterName())
+                .admissionCategoryId(
+                        category != null ? category.getCategoryId() : null
+                )
+                .admissionCategoryName(
+                        category != null ? category.getCategoryName() : null
+                )
                 .division(student.getDivision())
                 .admissionYear(student.getAdmissionYear())
                 .dateOfBirth(student.getDateOfBirth())
