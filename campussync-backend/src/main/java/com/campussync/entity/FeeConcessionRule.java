@@ -8,7 +8,15 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "fee_concession_rules")
+@Table(
+    name = "fee_concession_rules",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_category_fee_structure",
+            columnNames = {"admission_category_id", "fee_structure_id"}
+        )
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor
