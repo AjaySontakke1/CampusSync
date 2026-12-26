@@ -344,6 +344,12 @@ public class AuthorizationSeedService {
                         "Approve fee concessions"),
                 new PermissionDefinition("FEE_REPORT_VIEW", "View Fee Reports",
                         "ACCOUNTS", "View financial reports"),
+                new PermissionDefinition("FEE_CONCESSION_RULE_VIEW",
+                        "View Fee Concession Rules", "ACCOUNTS",
+                        "View configured admission category fee concession rules"),
+                new PermissionDefinition("FEE_CONCESSION_RULE_MANAGE",
+                        "Manage Fee Concession Rules", "ACCOUNTS",
+                        "Create, update, and deactivate admission category fee concession rules"),
 
                 // Examination
                 new PermissionDefinition("EXAM_SESSION_MANAGE",
@@ -658,6 +664,8 @@ public class AuthorizationSeedService {
                 "COURSE_VIEW",
                 "ATTENDANCE_VIEW",
                 "FEE_REPORT_VIEW",
+                "FEE_CONCESSION_RULE_VIEW",
+                "FEE_CONCESSION_RULE_MANAGE",
                 "EXAM_FORM_VIEW",
                 "EXAM_FORM_REVIEW",
                 "EXAM_SESSION_VIEW",
@@ -686,6 +694,7 @@ public class AuthorizationSeedService {
                 "STUDENT_VIEW",
                 "STUDENT_UPDATE",
                 "ADMISSION_CATEGORY_MANAGE",
+                "FEE_CONCESSION_RULE_VIEW",
                 "TEACHER_CREATE",
                 "TEACHER_VIEW",
                 "TEACHER_UPDATE",
@@ -731,7 +740,9 @@ public class AuthorizationSeedService {
                 "PAYMENT_VIEW",
                 "FEE_CONCESSION_VIEW",
                 "FEE_CONCESSION_APPROVE",
-                "FEE_REPORT_VIEW"
+                "FEE_REPORT_VIEW",
+                "FEE_CONCESSION_RULE_VIEW",
+                "FEE_CONCESSION_RULE_MANAGE"
         ));
 
         // ACCOUNTS STAFF
@@ -739,7 +750,8 @@ public class AuthorizationSeedService {
                 "FEE_STRUCTURE_VIEW",
                 "FEE_VIEW",
                 "PAYMENT_VIEW",
-                "FEE_REPORT_VIEW"
+                "FEE_REPORT_VIEW",
+                "FEE_CONCESSION_RULE_VIEW"
         ));
 
         // EXAM OFFICER
