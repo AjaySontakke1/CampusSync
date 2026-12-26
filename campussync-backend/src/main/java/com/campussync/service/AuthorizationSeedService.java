@@ -604,6 +604,9 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("EXAM_RESULT_CORRECTION_REVIEW_MANAGE",
                         "Manage Result Correction Reviews", "EXAMINATION",
                         "Start review, approve, and reject examination result correction requests"),
+                new PermissionDefinition("EXAM_RESULT_CORRECTION_MANAGE",
+                        "Correct Published Exam Results", "EXAMINATION",
+                        "Update published examination results for approved correction requests"),
 
                 // Student Self-Service
                 new PermissionDefinition("TIMETABLE_VIEW_OWN",
@@ -661,6 +664,7 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_PUBLISH_VIEW",
                 "EXAM_RESULT_PUBLISH",
                 "EXAM_RESULT_CORRECTION_VIEW",
+                "EXAM_RESULT_CORRECTION_MANAGE",
                 "EXAM_RESULT_CORRECTION_REVIEW_VIEW",
                 "EXAM_RESULT_CORRECTION_REVIEW_MANAGE",
                 "NOTICE_VIEW",
@@ -748,6 +752,7 @@ public class AuthorizationSeedService {
                 "EXAM_RESULT_PUBLISH",
                 "EXAM_RESULT_CORRECTION_VIEW",
                 "EXAM_RESULT_CORRECTION_REGISTER",
+                "EXAM_RESULT_CORRECTION_MANAGE",
                 "EXAM_RESULT_CORRECTION_REVIEW_VIEW",
                 "EXAM_RESULT_CORRECTION_REVIEW_MANAGE"
         ));
