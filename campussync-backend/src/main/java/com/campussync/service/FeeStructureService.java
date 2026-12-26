@@ -27,6 +27,7 @@ public class FeeStructureService {
     private final AcademicYearRepository academicYearRepository;
     private final FeeRepository feeRepository;
     private final CourseEnrollmentRepository enrollmentRepository;
+    private final FeeInstallmentService feeInstallmentService;
 
     @Transactional
     public FeeStructureResponseDTO createFeeStructure(
@@ -325,8 +326,9 @@ public class FeeStructureService {
                     .status(FeeStatus.PENDING)
                     .build();
 
-            // 8. Save individual fee
-            feeRepository.save(fee);
+            // 8. Save individual fee and generate its two installments in one transaction
+            Fee savedFee = feeRepository.save(fee);
+            feeInstallmentService.generateInstallmentsForFee(savedFee);
 
             generatedCount++;
         }
