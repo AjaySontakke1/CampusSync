@@ -75,8 +75,8 @@ class FeeConcessionRuleServiceTest {
 
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(obcCategory));
         when(feeStructureRepository.findById(5L)).thenReturn(Optional.of(feeStructure));
-        when(ruleRepository.existsByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
-                .thenReturn(false);
+        when(ruleRepository.findByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
+                .thenReturn(Optional.empty());
         when(ruleRepository.save(any(FeeConcessionRule.class)))
                 .thenAnswer(invocation -> {
                     FeeConcessionRule saved = invocation.getArgument(0);
@@ -103,8 +103,8 @@ class FeeConcessionRuleServiceTest {
 
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(obcCategory));
         when(feeStructureRepository.findById(5L)).thenReturn(Optional.of(feeStructure));
-        when(ruleRepository.existsByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
-                .thenReturn(false);
+        when(ruleRepository.findByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
+                .thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> service.createRule(request));
         verify(ruleRepository, never()).save(any());
@@ -119,8 +119,8 @@ class FeeConcessionRuleServiceTest {
 
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(obcCategory));
         when(feeStructureRepository.findById(5L)).thenReturn(Optional.of(feeStructure));
-        when(ruleRepository.existsByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
-                .thenReturn(false);
+        when(ruleRepository.findByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
+                .thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> service.createRule(request));
         verify(ruleRepository, never()).save(any());
@@ -133,13 +133,53 @@ class FeeConcessionRuleServiceTest {
                 new BigDecimal("25.00")
         );
 
+        FeeConcessionRule activeRule = FeeConcessionRule.builder()
+                .ruleId(10L)
+                .admissionCategory(obcCategory)
+                .feeStructure(feeStructure)
+                .concessionType(ConcessionType.FIXED)
+                .concessionValue(new BigDecimal("10000.00"))
+                .active(true)
+                .build();
+
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(obcCategory));
         when(feeStructureRepository.findById(5L)).thenReturn(Optional.of(feeStructure));
-        when(ruleRepository.existsByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
-                .thenReturn(true);
+        when(ruleRepository.findByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
+                .thenReturn(Optional.of(activeRule));
 
         assertThrows(IllegalArgumentException.class, () -> service.createRule(request));
         verify(ruleRepository, never()).save(any());
+    }
+
+    @Test
+    void createRule_inactiveExistingRule_reactivatesAndUpdates() {
+        FeeConcessionRuleRequestDTO request = buildRequest(
+                ConcessionType.PERCENTAGE,
+                new BigDecimal("25.00")
+        );
+
+        FeeConcessionRule inactiveRule = FeeConcessionRule.builder()
+                .ruleId(10L)
+                .admissionCategory(obcCategory)
+                .feeStructure(feeStructure)
+                .concessionType(ConcessionType.FIXED)
+                .concessionValue(new BigDecimal("10000.00"))
+                .active(false)
+                .createdAt(LocalDateTime.now().minusDays(2))
+                .build();
+
+        when(categoryRepository.findById(2L)).thenReturn(Optional.of(obcCategory));
+        when(feeStructureRepository.findById(5L)).thenReturn(Optional.of(feeStructure));
+        when(ruleRepository.findByAdmissionCategoryAndFeeStructure(obcCategory, feeStructure))
+                .thenReturn(Optional.of(inactiveRule));
+        when(ruleRepository.save(inactiveRule)).thenReturn(inactiveRule);
+
+        FeeConcessionRuleResponseDTO response = service.createRule(request);
+
+        assertEquals(10L, response.getRuleId());
+        assertEquals(ConcessionType.PERCENTAGE, response.getConcessionType());
+        assertEquals(new BigDecimal("25.00"), response.getConcessionValue());
+        assertTrue(response.isActive());
     }
 
     @Test

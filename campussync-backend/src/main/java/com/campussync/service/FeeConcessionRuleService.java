@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Handles creation, validation, update, deactivation, and retrieval
@@ -40,10 +41,13 @@ public class FeeConcessionRuleService {
         FeeStructure feeStructure =
                 findActiveFeeStructure(request.getFeeStructureId());
 
-        if (ruleRepository.existsByAdmissionCategoryAndFeeStructure(
-                category, feeStructure)) {
+        Optional<FeeConcessionRule> existingRule =
+                ruleRepository.findByAdmissionCategoryAndFeeStructure(
+                        category, feeStructure);
+
+        if (existingRule.isPresent() && existingRule.get().isActive()) {
             throw new IllegalArgumentException(
-                    "A concession rule already exists for this admission category and fee structure");
+                    "An active concession rule already exists for this admission category and fee structure");
         }
 
         validateConcessionValue(
@@ -52,13 +56,20 @@ public class FeeConcessionRuleService {
                 feeStructure.getAmount()
         );
 
-        FeeConcessionRule rule = FeeConcessionRule.builder()
-                .admissionCategory(category)
-                .feeStructure(feeStructure)
-                .concessionType(request.getConcessionType())
-                .concessionValue(request.getConcessionValue())
-                .active(true)
-                .build();
+        FeeConcessionRule rule = existingRule
+                .map(inactiveRule -> {
+                    inactiveRule.setConcessionType(request.getConcessionType());
+                    inactiveRule.setConcessionValue(request.getConcessionValue());
+                    inactiveRule.setActive(true);
+                    return inactiveRule;
+                })
+                .orElseGet(() -> FeeConcessionRule.builder()
+                        .admissionCategory(category)
+                        .feeStructure(feeStructure)
+                        .concessionType(request.getConcessionType())
+                        .concessionValue(request.getConcessionValue())
+                        .active(true)
+                        .build());
 
         return mapToResponse(ruleRepository.save(rule));
     }
