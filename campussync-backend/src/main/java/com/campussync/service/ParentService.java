@@ -41,6 +41,7 @@ import com.campussync.repository.TimetableRepository;
 import com.campussync.repository.UserRepository;
 import com.campussync.dto.ParentStudentLinkResponse;
 import com.campussync.dto.request.ParentRequest;
+import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.ParentChildFeeDetailsResponseDTO;
 import com.campussync.dto.response.ParentResponse;
 import com.campussync.dto.response.PaymentHistoryResponseDTO;
@@ -73,6 +74,7 @@ public class ParentService {
     private final AnnouncementRepository announcementRepository;
     private final LeaveRequestRepository leaveRequestRepository;
     private final PaymentRepository paymentRepository;
+    private final FeeConcessionService feeConcessionService;
 
     @Transactional(readOnly = true)
     public List<StudentResponseDTO> getMyStudents(String email) {
@@ -235,6 +237,24 @@ public class ParentService {
                         .status(fee.getStatus().name())
                         .build())
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<FeeConcessionResponseDTO> getChildConcessionRequests(
+            String email,
+            Long studentId) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Parent parent = parentRepository.findByUser(user)
+                .orElseThrow(() -> new ResourceNotFoundException("Parent not found"));
+
+        Student student = studentRepository
+                .findByStudentIdAndParent(studentId, parent)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+
+        return feeConcessionService.getRequestsByStudent(student);
     }
 
     @Transactional(readOnly = true)

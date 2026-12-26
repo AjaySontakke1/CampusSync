@@ -5,6 +5,7 @@ import com.campussync.dto.request.FeeConcessionRequestDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.entity.Fee;
 import com.campussync.entity.FeeConcession;
+import com.campussync.entity.Student;
 import com.campussync.entity.User;
 import com.campussync.enums.FeeConcessionStatus;
 import com.campussync.enums.FeeStatus;
@@ -69,6 +70,24 @@ public class FeeConcessionService {
         concessionRepository.save(concession);
 
         return mapToResponse(concession);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FeeConcessionResponseDTO> getMyRequests(String email) {
+        return concessionRepository
+                .findByFee_Student_User_EmailOrderByRequestedAtDesc(email)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<FeeConcessionResponseDTO> getRequestsByStudent(Student student) {
+        return concessionRepository
+                .findByFee_StudentOrderByRequestedAtDesc(student)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)

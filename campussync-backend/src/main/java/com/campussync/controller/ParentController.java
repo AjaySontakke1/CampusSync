@@ -5,6 +5,7 @@ import com.campussync.dto.AssignmentProgressDTO;
 import com.campussync.dto.AttendanceResponseDTO;
 import com.campussync.dto.ExamResultResponseDTO;
 import com.campussync.dto.FeeResponseDTO;
+import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.ParentChildFeeDetailsResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
@@ -90,6 +91,20 @@ public class ParentController {
                 );
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/students/{studentId}/fees/concessions")
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
+    public ResponseEntity<List<FeeConcessionResponseDTO>> getChildConcessionRequests(
+            @PathVariable Long studentId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                parentService.getChildConcessionRequests(
+                        authentication.getName(),
+                        studentId
+                )
+        );
     }
 
     @GetMapping("/students/{studentId}/assignments")

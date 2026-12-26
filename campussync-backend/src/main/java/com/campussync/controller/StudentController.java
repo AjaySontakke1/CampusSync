@@ -154,6 +154,16 @@ public class StudentController {
         return ResponseEntity.ok(fees);
     }
 
+    @GetMapping("/fees/concessions")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
+    public ResponseEntity<List<FeeConcessionResponseDTO>> getMyConcessionRequests(
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                feeConcessionService.getMyRequests(authentication.getName())
+        );
+    }
+
     @PostMapping("/fees/concessions")
     @PreAuthorize("hasAuthority('FEE_CONCESSION_REQUEST')")
     public ResponseEntity<FeeConcessionResponseDTO> requestFeeConcession(
