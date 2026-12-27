@@ -82,4 +82,64 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByGatewayOrderIdForUpdate(
             @Param("orderId") String orderId
     );
+
+    // Student payment history
+    @EntityGraph(attributePaths = {
+            "fee",
+            "fee.student",
+            "fee.student.user",
+            "fee.course",
+            "fee.semester",
+            "installment"
+    })
+    List<Payment> findByFee_Student_StudentIdOrderByPaymentDateDesc(
+            Long studentId
+    );
+
+    // Specific payment belonging to a student
+    @EntityGraph(attributePaths = {
+            "fee",
+            "fee.student",
+            "fee.student.user",
+            "fee.course",
+            "fee.semester",
+            "installment"
+    })
+    Optional<Payment> findByPaymentIdAndFee_Student_StudentId(
+            Long paymentId,
+            Long studentId
+    );
+
+    // Parent payment history for a linked child
+    @EntityGraph(attributePaths = {
+            "fee",
+            "fee.student",
+            "fee.student.user",
+            "fee.student.parent",
+            "fee.student.parent.user",
+            "fee.course",
+            "fee.semester",
+            "installment"
+    })
+    List<Payment> findByFee_Student_StudentIdAndFee_Student_Parent_User_EmailOrderByPaymentDateDesc(
+            Long studentId,
+            String parentEmail
+    );
+
+    // Specific payment belonging to a linked child
+    @EntityGraph(attributePaths = {
+            "fee",
+            "fee.student",
+            "fee.student.user",
+            "fee.student.parent",
+            "fee.student.parent.user",
+            "fee.course",
+            "fee.semester",
+            "installment"
+    })
+    Optional<Payment> findByPaymentIdAndFee_Student_StudentIdAndFee_Student_Parent_User_Email(
+            Long paymentId,
+            Long studentId,
+            String parentEmail
+    );
 }
