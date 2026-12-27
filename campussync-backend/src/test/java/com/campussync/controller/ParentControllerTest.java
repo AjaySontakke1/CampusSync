@@ -15,6 +15,7 @@ import com.campussync.repository.UserRepository;
 import com.campussync.service.AuthorizationService;
 import com.campussync.service.JwtService;
 import com.campussync.service.ParentService;
+import com.campussync.service.TuitionPaymentService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,9 @@ class ParentControllerTest {
 
     @MockitoBean
     private ParentService parentService;
+
+    @MockitoBean
+    private TuitionPaymentService tuitionPaymentService;
 
     @MockitoBean
     private JwtService jwtService;

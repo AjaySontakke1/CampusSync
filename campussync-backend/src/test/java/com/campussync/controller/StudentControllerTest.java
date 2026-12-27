@@ -26,6 +26,7 @@ import com.campussync.service.HallTicketPdfService;
 import com.campussync.service.HallTicketService;
 import com.campussync.service.JwtService;
 import com.campussync.service.StudentService;
+import com.campussync.service.TuitionPaymentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,9 @@ class StudentControllerTest {
 
     @MockitoBean
     private ExamPaymentService examPaymentService;
+
+    @MockitoBean
+    private TuitionPaymentService tuitionPaymentService;
 
     @MockitoBean
     private JwtService jwtService;

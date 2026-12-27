@@ -1,11 +1,13 @@
 package com.campussync.service;
 
+import com.campussync.dto.paypal.PayPalCaptureResponse;
 import com.campussync.dto.paypal.PayPalOrderRequest;
 import com.campussync.dto.paypal.PayPalOrderResponse;
 import com.campussync.dto.request.TuitionPaymentInitiationRequestDTO;
 import com.campussync.dto.response.TuitionPaymentResponseDTO;
 import com.campussync.entity.FeeInstallment;
 import com.campussync.entity.Payment;
+import com.campussync.enums.PaymentStatus;
 import com.campussync.service.TuitionPaymentPersistenceService.PendingPaymentResult;
 
 import lombok.RequiredArgsConstructor;
@@ -75,6 +77,123 @@ public class TuitionPaymentService {
         return createAndAttachPayPalOrder(
                 payment,
                 !preparation.createdNew()
+        );
+    }
+
+    public TuitionPaymentResponseDTO captureInstallmentPayment(
+            String orderId,
+            String requesterEmail) {
+
+        if (orderId == null || orderId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "PayPal order ID is required"
+            );
+        }
+
+        // 1. Find payment and verify student/parent access.
+        Payment payment = persistenceService.getPaymentForCapture(
+                orderId,
+                requesterEmail
+        );
+
+        // 2. Return existing result for duplicate capture requests.
+        if (payment.getStatus() == PaymentStatus.SUCCESS) {
+            return mapToResponse(
+                    payment,
+                    null,
+                    true,
+                    "Payment was already completed successfully"
+            );
+        }
+
+        // 3. Verify PayPal order.
+        PayPalOrderResponse paypalOrder = getPayPalOrder(orderId);
+
+        if (paypalOrder == null
+                || !orderId.equals(paypalOrder.id())) {
+            throw new IllegalStateException(
+                    "PayPal order verification failed"
+            );
+        }
+
+        if (!"APPROVED".equalsIgnoreCase(paypalOrder.status())) {
+            throw new IllegalStateException(
+                    "PayPal payment has not been approved"
+            );
+        }
+
+        // 4. Capture payment.
+        PayPalCaptureResponse captureResponse =
+                capturePayPalOrder(orderId);
+
+        // 5. Verify capture response.
+        if (captureResponse == null
+                || !orderId.equals(captureResponse.id())
+                || !"COMPLETED".equalsIgnoreCase(
+                        captureResponse.status())) {
+
+            throw new IllegalStateException(
+                    "PayPal capture was not completed"
+            );
+        }
+
+        if (captureResponse.purchase_units() == null
+                || captureResponse.purchase_units().size() != 1) {
+            throw new IllegalStateException(
+                    "Invalid PayPal capture response"
+            );
+        }
+
+        var payments = captureResponse.purchase_units()
+                .get(0).payments();
+
+        if (payments == null
+                || payments.captures() == null
+                || payments.captures().size() != 1) {
+            throw new IllegalStateException(
+                    "Invalid PayPal capture details"
+            );
+        }
+
+        var capture = payments.captures().get(0);
+
+        if (!"COMPLETED".equalsIgnoreCase(capture.status())
+                || capture.id() == null
+                || capture.amount() == null
+                || capture.amount().value() == null
+                || capture.amount().currency_code() == null) {
+            throw new IllegalStateException(
+                    "PayPal capture verification failed"
+            );
+        }
+
+        BigDecimal capturedAmount;
+
+        try {
+            capturedAmount = new BigDecimal(
+                    capture.amount().value()
+            );
+        } catch (NumberFormatException exception) {
+            throw new IllegalStateException(
+                    "Invalid captured amount from PayPal"
+            );
+        }
+
+        // 6. Persist verified payment.
+        Payment completedPayment = persistenceService.completePayment(
+                payment.getPaymentId(),
+                orderId,
+                capture.id(),
+                capturedAmount,
+                capture.amount().currency_code()
+        );
+
+        // 7. Return completed payment details.
+        return mapToResponse(
+                completedPayment,
+                null,
+                false,
+                "Tuition installment payment completed successfully"
         );
     }
 
@@ -295,6 +414,20 @@ public class TuitionPaymentService {
                 .headers(headers -> headers.setBearerAuth(accessToken))
                 .retrieve()
                 .body(PayPalOrderResponse.class);
+    }
+
+    private PayPalCaptureResponse capturePayPalOrder(String orderId) {
+
+        String accessToken = payPalAuthService.generateAccessToken();
+
+        return paypalRestClient
+                .post()
+                .uri("/v2/checkout/orders/{orderId}/capture", orderId)
+                .headers(headers -> headers.setBearerAuth(accessToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{}")
+                .retrieve()
+                .body(PayPalCaptureResponse.class);
     }
 
     private TuitionPaymentResponseDTO mapToResponse(

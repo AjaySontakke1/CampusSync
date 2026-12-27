@@ -7,16 +7,19 @@ import com.campussync.dto.ExamResultResponseDTO;
 import com.campussync.dto.FeeResponseDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.ParentChildFeeDetailsResponseDTO;
+import com.campussync.dto.response.TuitionPaymentResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.StudentResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
 import com.campussync.service.ParentService;
+import com.campussync.service.TuitionPaymentService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,9 +30,13 @@ import java.util.List;
 public class ParentController {
 
     private final ParentService parentService;
+    private final TuitionPaymentService tuitionPaymentService;
 
-    public ParentController(ParentService parentService) {
+    public ParentController(
+            ParentService parentService,
+            TuitionPaymentService tuitionPaymentService) {
         this.parentService = parentService;
+        this.tuitionPaymentService = tuitionPaymentService;
     }
 
     @GetMapping("/students")
@@ -105,6 +112,21 @@ public class ParentController {
                         studentId
                 )
         );
+    }
+
+    @PostMapping("/installments/payments/{orderId}/capture")
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
+    public ResponseEntity<TuitionPaymentResponseDTO> captureChildTuitionPayment(
+            @PathVariable String orderId,
+            Authentication authentication) {
+
+        TuitionPaymentResponseDTO response =
+                tuitionPaymentService.captureInstallmentPayment(
+                        orderId,
+                        authentication.getName()
+                );
+
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/students/{studentId}/assignments")

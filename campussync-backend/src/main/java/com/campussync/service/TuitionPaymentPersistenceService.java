@@ -2,9 +2,11 @@ package com.campussync.service;
 
 import com.campussync.entity.*;
 import com.campussync.enums.FeeInstallmentStatus;
+import com.campussync.enums.FeeStatus;
 import com.campussync.enums.PaymentStatus;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.FeeInstallmentRepository;
+import com.campussync.repository.FeeRepository;
 import com.campussync.repository.PaymentRepository;
 import com.campussync.repository.UserRepository;
 
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
@@ -29,6 +32,8 @@ public class TuitionPaymentPersistenceService {
     private static final String GATEWAY_CURRENCY = "USD";
 
     private final FeeInstallmentRepository feeInstallmentRepository;
+
+    private final FeeRepository feeRepository;
 
     private final PaymentRepository paymentRepository;
 
@@ -212,6 +217,165 @@ public class TuitionPaymentPersistenceService {
         }
 
         payment.setGatewayOrderId(gatewayOrderId);
+
+        return paymentRepository.save(payment);
+    }
+
+    @Transactional
+    public Payment getPaymentForCapture(
+            String orderId,
+            String requesterEmail) {
+
+        Payment payment = paymentRepository
+                .findByGatewayOrderIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment not found for PayPal order"
+                ));
+
+        validateStudentOrParentAccess(
+                payment.getFee().getStudent(),
+                requesterEmail
+        );
+
+        if (payment.getStatus() == PaymentStatus.FAILED
+                || payment.getStatus() == PaymentStatus.REFUNDED) {
+            throw new IllegalStateException(
+                    "This payment cannot be captured"
+            );
+        }
+
+        return payment;
+    }
+
+    @Transactional
+    public Payment completePayment(
+            Long paymentId,
+            String orderId,
+            String captureId,
+            BigDecimal capturedAmount,
+            String capturedCurrency) {
+
+        if (captureId == null || captureId.isBlank()) {
+            throw new IllegalStateException(
+                    "Invalid PayPal capture ID"
+            );
+        }
+
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment not found"
+                ));
+
+        // Idempotency: never update balances twice.
+        if (payment.getStatus() == PaymentStatus.SUCCESS) {
+
+            if (captureId.equals(payment.getGatewayTransactionId())) {
+                return payment;
+            }
+
+            throw new IllegalStateException(
+                    "Payment already completed with another capture ID"
+            );
+        }
+
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Payment is not pending"
+            );
+        }
+
+        if (orderId == null || !orderId.equals(payment.getGatewayOrderId())) {
+            throw new IllegalStateException(
+                    "PayPal order does not match payment"
+            );
+        }
+
+        if (paymentRepository.existsByGatewayTransactionId(captureId)) {
+            throw new IllegalStateException(
+                    "This PayPal capture ID is already used"
+            );
+        }
+
+        if (capturedAmount == null
+                || capturedAmount.compareTo(payment.getGatewayAmount()) != 0) {
+            throw new IllegalStateException(
+                    "Captured amount does not match payment amount"
+            );
+        }
+
+        if (capturedCurrency == null
+                || !payment.getGatewayCurrency().equalsIgnoreCase(capturedCurrency)) {
+            throw new IllegalStateException(
+                    "Captured currency does not match payment currency"
+            );
+        }
+
+        FeeInstallment installment = feeInstallmentRepository
+                .findByIdForUpdate(
+                        payment.getInstallment().getInstallmentId()
+                )
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Installment not found"
+                ));
+
+        Fee fee = feeRepository.findByIdForUpdate(
+                payment.getFee().getFeeId()
+        ).orElseThrow(() -> new ResourceNotFoundException(
+                "Fee not found"
+        ));
+
+        // Verify installment is still payable.
+        if (installment.getStatus() == FeeInstallmentStatus.PAID
+                || installment.getRemainingAmount()
+                        .compareTo(payment.getAmount()) != 0) {
+
+            throw new IllegalStateException(
+                    "Installment balance has changed. Administration review required."
+            );
+        }
+
+        // Update installment.
+        installment.setPaidAmount(payment.getAmount());
+        installment.setRemainingAmount(BigDecimal.ZERO);
+        installment.setStatus(FeeInstallmentStatus.PAID);
+
+        // Update parent fee.
+        BigDecimal newPaidAmount = fee.getPaidAmount()
+                .add(payment.getAmount());
+
+        BigDecimal newRemainingAmount = fee.getTotalAmount()
+                .subtract(newPaidAmount);
+
+        if (newRemainingAmount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalStateException(
+                    "Payment exceeds the fee balance"
+            );
+        }
+
+        fee.setPaidAmount(newPaidAmount);
+        fee.setRemainingAmount(newRemainingAmount);
+
+        fee.setStatus(
+                newRemainingAmount.compareTo(BigDecimal.ZERO) == 0
+                        ? FeeStatus.PAID
+                        : FeeStatus.PARTIALLY_PAID
+        );
+
+        // Update payment.
+        payment.setGatewayTransactionId(captureId);
+        payment.setStatus(PaymentStatus.SUCCESS);
+        payment.setCompletedAt(LocalDateTime.now());
+        payment.setFailureReason(null);
+
+        if (payment.getReceiptNumber() == null) {
+            payment.setReceiptNumber(
+                    "CS-TUITION-" + payment.getPaymentId()
+                            + "-" + System.currentTimeMillis()
+            );
+        }
+
+        feeInstallmentRepository.save(installment);
+        feeRepository.save(fee);
 
         return paymentRepository.save(payment);
     }

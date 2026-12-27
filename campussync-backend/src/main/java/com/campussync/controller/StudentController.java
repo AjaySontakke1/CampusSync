@@ -24,6 +24,7 @@ import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
 import com.campussync.dto.response.StudentProfileResponseDTO;
+import com.campussync.dto.response.TuitionPaymentResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
@@ -36,6 +37,7 @@ import com.campussync.service.FeeConcessionService;
 import com.campussync.service.HallTicketPdfService;
 import com.campussync.service.HallTicketService;
 import com.campussync.service.StudentService;
+import com.campussync.service.TuitionPaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -65,6 +67,7 @@ public class StudentController {
     private final HallTicketPdfService hallTicketPdfService;
     private final ExamFeeCalculationService examFeeCalculationService;
     private final ExamPaymentService examPaymentService;
+    private final TuitionPaymentService tuitionPaymentService;
 
     public StudentController(
             StudentService studentService,
@@ -75,7 +78,8 @@ public class StudentController {
             HallTicketService hallTicketService,
             HallTicketPdfService hallTicketPdfService,
             ExamFeeCalculationService examFeeCalculationService,
-            ExamPaymentService examPaymentService) {
+            ExamPaymentService examPaymentService,
+            TuitionPaymentService tuitionPaymentService) {
         this.studentService = studentService;
         this.feeConcessionService = feeConcessionService;
         this.examinationFormService = examinationFormService;
@@ -85,6 +89,7 @@ public class StudentController {
         this.hallTicketPdfService = hallTicketPdfService;
         this.examFeeCalculationService = examFeeCalculationService;
         this.examPaymentService = examPaymentService;
+        this.tuitionPaymentService = tuitionPaymentService;
     }
 
     @GetMapping("/profile")
@@ -126,6 +131,21 @@ public class StudentController {
                 );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/installments/payments/{orderId}/capture")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
+    public ResponseEntity<TuitionPaymentResponseDTO> captureTuitionPayment(
+            @PathVariable String orderId,
+            Authentication authentication) {
+
+        TuitionPaymentResponseDTO response =
+                tuitionPaymentService.captureInstallmentPayment(
+                        orderId,
+                        authentication.getName()
+                );
+
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/results")
@@ -176,6 +196,21 @@ public class StudentController {
                 feeConcessionService.requestConcession(request, email);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/installments/payments/{orderId}/capture")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
+    public ResponseEntity<TuitionPaymentResponseDTO> captureTuitionPayment(
+            @PathVariable String orderId,
+            Authentication authentication) {
+
+        TuitionPaymentResponseDTO response =
+                tuitionPaymentService.captureInstallmentPayment(
+                        orderId,
+                        authentication.getName()
+                );
+
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/exam-fee-eligibility")

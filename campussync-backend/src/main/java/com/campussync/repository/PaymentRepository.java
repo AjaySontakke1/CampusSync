@@ -74,6 +74,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             "fee",
             "fee.student",
             "fee.student.user",
+            "fee.student.parent",
+            "fee.student.parent.user",
             "installment"
     })
     @Query("SELECT p FROM Payment p WHERE p.gatewayOrderId = :orderId")
