@@ -1,14 +1,46 @@
 package com.campussync.repository;
 
 import com.campussync.entity.Fee;
+import com.campussync.entity.FeeInstallment;
 import com.campussync.entity.Payment;
+import com.campussync.enums.PaymentStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByFeeOrderByPaymentDateDesc(Fee fee);
+
+    List<Payment> findByInstallmentOrderByPaymentDateDesc(FeeInstallment installment);
+
+    List<Payment> findByFeeAndStatusOrderByPaymentDateDesc(Fee fee, PaymentStatus status);
+
+    Optional<Payment> findByTransactionId(String transactionId);
+
+    boolean existsByTransactionId(String transactionId);
+
+    Optional<Payment> findByReceiptNumber(String receiptNumber);
+
+    Optional<Payment> findByGatewayTransactionId(String gatewayTransactionId);
+
+    Optional<Payment> findFirstByInstallmentAndStatusOrderByPaymentDateDesc(
+            FeeInstallment installment,
+            PaymentStatus status
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {
+            "fee",
+            "fee.student",
+            "fee.student.user",
+            "installment"
+    })
+    Optional<Payment> findByGatewayOrderId(String gatewayOrderId);
 }
