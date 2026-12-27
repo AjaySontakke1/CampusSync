@@ -30,6 +30,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByGatewayTransactionId(String gatewayTransactionId);
 
+    boolean existsByGatewayTransactionId(String gatewayTransactionId);
+
+    boolean existsByInstallmentAndStatus(
+            FeeInstallment installment,
+            PaymentStatus status
+    );
+
     Optional<Payment> findFirstByInstallmentAndStatusOrderByPaymentDateDesc(
             FeeInstallment installment,
             PaymentStatus status
