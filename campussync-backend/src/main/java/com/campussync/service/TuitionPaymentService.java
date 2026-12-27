@@ -7,7 +7,9 @@ import com.campussync.dto.response.TuitionPaymentResponseDTO;
 import com.campussync.entity.FeeInstallment;
 import com.campussync.entity.Payment;
 import com.campussync.service.TuitionPaymentPersistenceService.PendingPaymentResult;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -17,8 +19,6 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -26,7 +26,9 @@ import java.util.List;
 public class TuitionPaymentService {
 
     private final TuitionPaymentPersistenceService persistenceService;
+
     private final PayPalAuthService payPalAuthService;
+
     private final RestClient paypalRestClient;
 
     @Value("${paypal.inr-to-usd-rate}")
@@ -38,134 +40,156 @@ public class TuitionPaymentService {
     @Value("${paypal.cancel-url}")
     private String paypalCancelUrl;
 
-    /**
-     * Initiates an installment payment or reuses an active PENDING payment
-     * so simultaneous Student and Parent requests never create duplicate orders.
-     */
     public TuitionPaymentResponseDTO initiateInstallmentPayment(
             Long installmentId,
             TuitionPaymentInitiationRequestDTO request,
             String requesterEmail) {
 
-        BigDecimal requestedAmount = request != null ? request.getAmount() : null;
-        String paymentMethod = request != null ? request.getPaymentMethod() : null;
+        BigDecimal requestedAmount =
+                request != null ? request.getAmount() : null;
 
-        PendingPaymentResult preparation = persistenceService.prepareOrGetPendingPayment(
-                installmentId,
-                requesterEmail,
-                requestedAmount,
-                paymentMethod,
-                inrToUsdRate);
+        String paymentMethod =
+                request != null ? request.getPaymentMethod() : null;
+
+        // 1. Create or retrieve the internal payment.
+        PendingPaymentResult preparation =
+                persistenceService.prepareOrGetPendingPayment(
+                        installmentId,
+                        requesterEmail,
+                        requestedAmount,
+                        paymentMethod,
+                        inrToUsdRate
+                );
 
         Payment payment = preparation.payment();
 
-        if (!preparation.createdNew()) {
-            String existingOrderId = payment.getGatewayOrderId();
+        // 2. Reuse the existing PayPal order if available.
+        String existingOrderId = payment.getGatewayOrderId();
 
-            if (existingOrderId == null || existingOrderId.isBlank()) {
-                boolean staleWithoutOrder = payment.getPaymentDate() != null
-                        && Duration.between(payment.getPaymentDate(), LocalDateTime.now()).getSeconds() > 30;
-
-                if (!staleWithoutOrder) {
-                    return mapToResponse(
-                            payment,
-                            null,
-                            true,
-                            "An active payment session is already being prepared for this installment");
-                }
-
-                // Previous attempt had no saved PayPal order; retry safely using its PayPal-Request-Id
-                return createAndAttachPayPalOrder(payment, true);
-            }
-
-            try {
-                PayPalOrderResponse paypalOrder = getPayPalOrder(existingOrderId);
-
-                if (paypalOrder == null || !existingOrderId.equals(paypalOrder.id())) {
-                    return mapToResponse(
-                            payment,
-                            null,
-                            true,
-                            "Existing pending payment session preserved");
-                }
-
-                String paypalStatus = paypalOrder.status();
-
-                if ("CREATED".equalsIgnoreCase(paypalStatus)
-                        || "PAYER_ACTION_REQUIRED".equalsIgnoreCase(paypalStatus)) {
-                    return mapToResponse(
-                            payment,
-                            paypalOrder.getApprovalUrl(),
-                            true,
-                            "Existing pending payment session reused");
-                }
-
-                if ("APPROVED".equalsIgnoreCase(paypalStatus)
-                        || "COMPLETED".equalsIgnoreCase(paypalStatus)) {
-                    return mapToResponse(
-                            payment,
-                            null,
-                            true,
-                            "Existing payment has already been approved and is awaiting verification");
-                }
-
-                if ("VOIDED".equalsIgnoreCase(paypalStatus)) {
-                    persistenceService.markPaymentFailed(
-                            payment.getPaymentId(),
-                            "Previous PayPal order was voided");
-
-                    PendingPaymentResult replacement = persistenceService.prepareOrGetPendingPayment(
-                            installmentId,
-                            requesterEmail,
-                            requestedAmount,
-                            paymentMethod,
-                            inrToUsdRate);
-
-                    return createAndAttachPayPalOrder(
-                            replacement.payment(),
-                            !replacement.createdNew());
-                }
-
-                return mapToResponse(
-                        payment,
-                        null,
-                        true,
-                        "Existing pending payment session preserved");
-
-            } catch (RestClientResponseException exception) {
-                if (exception.getStatusCode().value() == 404) {
-                    persistenceService.markPaymentFailed(
-                            payment.getPaymentId(),
-                            "Previous PayPal order expired or was not found");
-
-                    PendingPaymentResult replacement = persistenceService.prepareOrGetPendingPayment(
-                            installmentId,
-                            requesterEmail,
-                            requestedAmount,
-                            paymentMethod,
-                            inrToUsdRate);
-
-                    return createAndAttachPayPalOrder(
-                            replacement.payment(),
-                            !replacement.createdNew());
-                }
-
-                return mapToResponse(
-                        payment,
-                        null,
-                        true,
-                        "Existing pending payment session preserved due to gateway error");
-
-            } catch (RestClientException exception) {
-                return mapToResponse(
-                        payment,
-                        null,
-                        true,
-                        "Existing pending payment session preserved while PayPal is unreachable");
-            }
+        if (existingOrderId != null && !existingOrderId.isBlank()) {
+            return handleExistingOrder(payment, existingOrderId, requesterEmail);
         }
 
-        return createAndAttachPayPalOrder(payment, false);
+        // 3. Create an order using the same Payment ID and
+        // transaction reference for every retry.
+        return createAndAttachPayPalOrder(
+                payment,
+                !preparation.createdNew()
+        );
+    }
+
+    private TuitionPaymentResponseDTO handleExistingOrder(
+            Payment payment,
+            String orderId,
+            String requesterEmail) {
+
+        try {
+            PayPalOrderResponse paypalOrder = getPayPalOrder(orderId);
+
+            if (paypalOrder == null
+                    || !orderId.equals(paypalOrder.id())) {
+
+                return mapToResponse(
+                        payment,
+                        null,
+                        true,
+                        "Existing payment is awaiting PayPal verification"
+                );
+            }
+
+            String status = paypalOrder.status();
+
+            if ("CREATED".equalsIgnoreCase(status)
+                    || "PAYER_ACTION_REQUIRED".equalsIgnoreCase(status)) {
+
+                return mapToResponse(
+                        payment,
+                        paypalOrder.getApprovalUrl(),
+                        true,
+                        "Existing PayPal payment session reused"
+                );
+            }
+
+            if ("APPROVED".equalsIgnoreCase(status)
+                    || "COMPLETED".equalsIgnoreCase(status)) {
+
+                return mapToResponse(
+                        payment,
+                        null,
+                        true,
+                        "Payment is awaiting capture verification"
+                );
+            }
+
+            if ("VOIDED".equalsIgnoreCase(status)) {
+
+                persistenceService.markPaymentFailed(
+                        payment.getPaymentId(),
+                        "Previous PayPal order was voided"
+                );
+
+                PendingPaymentResult replacement =
+                        persistenceService.prepareOrGetPendingPayment(
+                                payment.getInstallment().getInstallmentId(),
+                                requesterEmail,
+                                null,
+                                "PAYPAL",
+                                inrToUsdRate
+                        );
+
+                return createAndAttachPayPalOrder(
+                        replacement.payment(),
+                        !replacement.createdNew()
+                );
+            }
+
+            return mapToResponse(
+                    payment,
+                    null,
+                    true,
+                    "Existing PayPal order status is being verified"
+            );
+
+        } catch (RestClientResponseException exception) {
+
+            if (exception.getStatusCode().value() == 404) {
+
+                persistenceService.markPaymentFailed(
+                        payment.getPaymentId(),
+                        "PayPal order was not found"
+                );
+
+                PendingPaymentResult replacement =
+                        persistenceService.prepareOrGetPendingPayment(
+                                payment.getInstallment().getInstallmentId(),
+                                requesterEmail,
+                                null,
+                                "PAYPAL",
+                                inrToUsdRate
+                        );
+
+                return createAndAttachPayPalOrder(
+                        replacement.payment(),
+                        !replacement.createdNew()
+                );
+            }
+
+            return mapToResponse(
+                    payment,
+                    null,
+                    true,
+                    "Unable to verify existing PayPal order. Please retry."
+            );
+
+        } catch (RestClientException exception) {
+
+            return mapToResponse(
+                    payment,
+                    null,
+                    true,
+                    "PayPal is temporarily unavailable. Existing payment preserved."
+            );
+        }
     }
 
     private TuitionPaymentResponseDTO createAndAttachPayPalOrder(
@@ -178,57 +202,44 @@ public class TuitionPaymentService {
             if (paypalOrder == null
                     || paypalOrder.id() == null
                     || paypalOrder.id().isBlank()) {
-                throw new IllegalStateException("PayPal did not return a valid order ID");
-            }
 
-            String approvalUrl = paypalOrder.getApprovalUrl();
-            if (approvalUrl == null || approvalUrl.isBlank()) {
-                throw new IllegalStateException("PayPal approval URL was not returned");
+                return mapToResponse(
+                        payment,
+                        null,
+                        reusedExisting,
+                        "PayPal order creation is awaiting confirmation"
+                );
             }
 
             Payment updated = persistenceService.updateGatewayOrder(
                     payment.getPaymentId(),
-                    paypalOrder.id());
+                    paypalOrder.id()
+            );
 
             return mapToResponse(
                     updated,
-                    approvalUrl,
+                    paypalOrder.getApprovalUrl(),
                     reusedExisting,
                     reusedExisting
-                            ? "Existing pending payment session resumed"
-                            : "PayPal payment order created");
+                            ? "Existing payment session recovered"
+                            : "PayPal order created successfully"
+            );
 
-        } catch (RestClientResponseException exception) {
-            int statusCode = exception.getStatusCode().value();
+        } catch (RestClientException exception) {
 
-            if (statusCode >= 400 && statusCode < 500) {
-                Payment failed = persistenceService.markPaymentFailed(
-                        payment.getPaymentId(),
-                        exception.getMessage());
-
-                return mapToResponse(
-                        failed,
-                        null,
-                        reusedExisting,
-                        "PayPal rejected order creation");
-            }
-
+            // Keep the payment PENDING.
+            // Retry using the same PayPal idempotency key.
             return mapToResponse(
                     payment,
                     null,
                     reusedExisting,
-                    "PayPal order status is pending confirmation");
-
-        } catch (RestClientException | IllegalStateException exception) {
-            return mapToResponse(
-                    payment,
-                    null,
-                    reusedExisting,
-                    "PayPal order status is pending confirmation");
+                    "PayPal response is uncertain. Existing payment preserved."
+            );
         }
     }
 
     private PayPalOrderResponse createPayPalOrder(Payment payment) {
+
         String accessToken = payPalAuthService.generateAccessToken();
 
         PayPalOrderRequest orderRequest = new PayPalOrderRequest(
@@ -261,7 +272,12 @@ public class TuitionPaymentService {
                 .uri("/v2/checkout/orders")
                 .headers(headers -> {
                     headers.setBearerAuth(accessToken);
-                    headers.set("PayPal-Request-Id", payment.getTransactionId());
+
+                    // Same key for retries of the same Payment ID.
+                    headers.set(
+                            "PayPal-Request-Id",
+                            payment.getTransactionId()
+                    );
                 })
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(orderRequest)
@@ -270,6 +286,7 @@ public class TuitionPaymentService {
     }
 
     private PayPalOrderResponse getPayPalOrder(String orderId) {
+
         String accessToken = payPalAuthService.generateAccessToken();
 
         return paypalRestClient
@@ -291,8 +308,16 @@ public class TuitionPaymentService {
         return TuitionPaymentResponseDTO.builder()
                 .paymentId(payment.getPaymentId())
                 .feeId(payment.getFee().getFeeId())
-                .installmentId(installment != null ? installment.getInstallmentId() : null)
-                .installmentNumber(installment != null ? installment.getInstallmentNumber() : null)
+                .installmentId(
+                        installment != null
+                                ? installment.getInstallmentId()
+                                : null
+                )
+                .installmentNumber(
+                        installment != null
+                                ? installment.getInstallmentNumber()
+                                : null
+                )
                 .transactionReference(payment.getTransactionId())
                 .receiptNumber(payment.getReceiptNumber())
                 .gatewayName(payment.getGatewayName())

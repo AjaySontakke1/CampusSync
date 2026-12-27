@@ -4,10 +4,14 @@ import com.campussync.entity.Fee;
 import com.campussync.entity.FeeInstallment;
 import com.campussync.entity.Payment;
 import com.campussync.enums.PaymentStatus;
+
 import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -18,9 +22,14 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByFeeOrderByPaymentDateDesc(Fee fee);
 
-    List<Payment> findByInstallmentOrderByPaymentDateDesc(FeeInstallment installment);
+    List<Payment> findByInstallmentOrderByPaymentDateDesc(
+            FeeInstallment installment
+    );
 
-    List<Payment> findByFeeAndStatusOrderByPaymentDateDesc(Fee fee, PaymentStatus status);
+    List<Payment> findByFeeAndStatusOrderByPaymentDateDesc(
+            Fee fee,
+            PaymentStatus status
+    );
 
     Optional<Payment> findByTransactionId(String transactionId);
 
@@ -37,6 +46,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             PaymentStatus status
     );
 
+    @EntityGraph(attributePaths = {
+            "fee",
+            "fee.student",
+            "fee.student.user",
+            "installment"
+    })
     Optional<Payment> findFirstByInstallmentAndStatusOrderByPaymentDateDesc(
             FeeInstallment installment,
             PaymentStatus status
@@ -49,5 +64,20 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             "fee.student.user",
             "installment"
     })
-    Optional<Payment> findByGatewayOrderId(String gatewayOrderId);
+    @Query("SELECT p FROM Payment p WHERE p.paymentId = :paymentId")
+    Optional<Payment> findByIdForUpdate(
+            @Param("paymentId") Long paymentId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {
+            "fee",
+            "fee.student",
+            "fee.student.user",
+            "installment"
+    })
+    @Query("SELECT p FROM Payment p WHERE p.gatewayOrderId = :orderId")
+    Optional<Payment> findByGatewayOrderIdForUpdate(
+            @Param("orderId") String orderId
+    );
 }
