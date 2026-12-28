@@ -24,6 +24,8 @@ import com.campussync.dto.response.ExamFeeEligibilityResponseDTO;
 import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
 import com.campussync.dto.response.StudentProfileResponseDTO;
+import com.campussync.dto.response.TuitionPaymentDetailsResponseDTO;
+import com.campussync.dto.response.TuitionPaymentReceiptResponseDTO;
 import com.campussync.dto.response.TuitionPaymentResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
@@ -467,5 +469,41 @@ public class StudentController {
                         "attachment; filename=HallTicket-" + hallTicketId + ".pdf"
                 )
                 .body(pdf);
+    }
+
+    @GetMapping("/tuition-payments")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
+    public ResponseEntity<List<TuitionPaymentDetailsResponseDTO>> getMyTuitionPaymentHistory(
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                studentService.getMyTuitionPaymentHistory(authentication.getName())
+        );
+    }
+
+    @GetMapping("/tuition-payments/{paymentId}")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
+    public ResponseEntity<TuitionPaymentDetailsResponseDTO> getMyTuitionPaymentDetails(
+            @PathVariable Long paymentId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                studentService.getMyTuitionPaymentDetails(
+                        paymentId, authentication.getName()
+                )
+        );
+    }
+
+    @GetMapping("/tuition-payments/{paymentId}/receipt")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
+    public ResponseEntity<TuitionPaymentReceiptResponseDTO> getMyTuitionPaymentReceipt(
+            @PathVariable Long paymentId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                studentService.getMyTuitionPaymentReceipt(
+                        paymentId, authentication.getName()
+                )
+        );
     }
 }

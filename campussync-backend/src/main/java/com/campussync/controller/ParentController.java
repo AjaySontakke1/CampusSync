@@ -7,6 +7,8 @@ import com.campussync.dto.ExamResultResponseDTO;
 import com.campussync.dto.FeeResponseDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.ParentChildFeeDetailsResponseDTO;
+import com.campussync.dto.response.TuitionPaymentDetailsResponseDTO;
+import com.campussync.dto.response.TuitionPaymentReceiptResponseDTO;
 import com.campussync.dto.response.TuitionPaymentResponseDTO;
 import com.campussync.dto.LeaveRequestResponseDTO;
 import com.campussync.dto.LectureNoteResponseDTO;
@@ -176,5 +178,46 @@ public class ParentController {
         String email = authentication.getName();
         List<LeaveRequestResponseDTO> leaveRequests = parentService.getChildLeaveRequests(email, studentId);
         return ResponseEntity.ok(leaveRequests);
+    }
+
+    @GetMapping("/students/{studentId}/tuition-payments")
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
+    public ResponseEntity<List<TuitionPaymentDetailsResponseDTO>> getChildTuitionPaymentHistory(
+            @PathVariable Long studentId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                parentService.getChildTuitionPaymentHistory(
+                        authentication.getName(), studentId
+                )
+        );
+    }
+
+    @GetMapping("/students/{studentId}/tuition-payments/{paymentId}")
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
+    public ResponseEntity<TuitionPaymentDetailsResponseDTO> getChildTuitionPaymentDetails(
+            @PathVariable Long studentId,
+            @PathVariable Long paymentId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                parentService.getChildTuitionPaymentDetails(
+                        authentication.getName(), studentId, paymentId
+                )
+        );
+    }
+
+    @GetMapping("/students/{studentId}/tuition-payments/{paymentId}/receipt")
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
+    public ResponseEntity<TuitionPaymentReceiptResponseDTO> getChildTuitionPaymentReceipt(
+            @PathVariable Long studentId,
+            @PathVariable Long paymentId,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                parentService.getChildTuitionPaymentReceipt(
+                        authentication.getName(), studentId, paymentId
+                )
+        );
     }
 }
