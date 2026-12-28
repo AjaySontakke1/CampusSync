@@ -16,6 +16,8 @@ import com.campussync.dto.response.PaymentHistoryResponseDTO;
 import com.campussync.dto.response.StudentAssignmentSubmissionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
 import com.campussync.dto.response.StudentProfileResponseDTO;
+import com.campussync.dto.response.TuitionPaymentDetailsResponseDTO;
+import com.campussync.dto.response.TuitionPaymentReceiptResponseDTO;
 import com.campussync.entity.Announcement;
 import com.campussync.entity.Assignment;
 import com.campussync.entity.AssignmentSubmission;
@@ -32,6 +34,7 @@ import com.campussync.entity.Timetable;
 import com.campussync.entity.User;
 import com.campussync.enums.AttendanceStatus;
 import com.campussync.enums.LeaveStatus;
+import com.campussync.enums.PaymentStatus;
 import com.campussync.enums.SubmissionStatus;
 import com.campussync.exception.ResourceNotFoundException;
 import com.campussync.repository.AnnouncementRepository;
@@ -403,6 +406,143 @@ public class StudentService {
                             .build();
                 })
                 .toList();
+    }
+
+    // Get all tuition payment records of the logged-in student
+    @Transactional(readOnly = true)
+    public List<TuitionPaymentDetailsResponseDTO> getMyTuitionPaymentHistory(
+            String email) {
+
+        Student student = studentRepository.findByUser_Email(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student not found"));
+
+        List<Payment> payments =
+                paymentRepository
+                        .findByFee_Student_StudentIdOrderByPaymentDateDesc(
+                                student.getStudentId()
+                        );
+
+        return payments.stream()
+                .map(this::mapToTuitionPaymentDetails)
+                .toList();
+    }
+
+    // Get one tuition payment belonging to the logged-in student
+    @Transactional(readOnly = true)
+    public TuitionPaymentDetailsResponseDTO getMyTuitionPaymentDetails(
+            Long paymentId,
+            String email) {
+
+        Student student = studentRepository.findByUser_Email(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student not found"));
+
+        Payment payment = paymentRepository
+                .findByPaymentIdAndFee_Student_StudentId(
+                        paymentId,
+                        student.getStudentId()
+                )
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Payment not found"));
+
+        return mapToTuitionPaymentDetails(payment);
+    }
+
+    // Get receipt of a successful tuition payment
+    @Transactional(readOnly = true)
+    public TuitionPaymentReceiptResponseDTO getMyTuitionPaymentReceipt(
+            Long paymentId,
+            String email) {
+
+        Student student = studentRepository.findByUser_Email(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student not found"));
+
+        Payment payment = paymentRepository
+                .findByPaymentIdAndFee_Student_StudentId(
+                        paymentId,
+                        student.getStudentId()
+                )
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Payment not found"));
+
+        if (payment.getStatus() != PaymentStatus.SUCCESS
+                || payment.getReceiptNumber() == null
+                || payment.getReceiptNumber().isBlank()) {
+            throw new IllegalStateException(
+                    "Receipt is available only for successful payments"
+            );
+        }
+
+        return mapToTuitionPaymentReceipt(payment);
+    }
+
+    // Convert Payment entity into payment details DTO
+    private TuitionPaymentDetailsResponseDTO mapToTuitionPaymentDetails(
+            Payment payment) {
+
+        return TuitionPaymentDetailsResponseDTO.builder()
+                .paymentId(payment.getPaymentId())
+                .feeId(payment.getFee().getFeeId())
+                .installmentId(
+                        payment.getInstallment() != null
+                                ? payment.getInstallment().getInstallmentId()
+                                : null
+                )
+                .installmentNumber(
+                        payment.getInstallment() != null
+                                ? payment.getInstallment().getInstallmentNumber()
+                                : null
+                )
+                .amount(payment.getAmount())
+                .currency(payment.getOriginalCurrency())
+                .transactionId(payment.getTransactionId())
+                .paymentMethod(payment.getPaymentMethod())
+                .gatewayName(payment.getGatewayName())
+                .paymentDate(payment.getPaymentDate())
+                .completedAt(payment.getCompletedAt())
+                .status(payment.getStatus())
+                .build();
+    }
+
+    // Convert successful Payment entity into receipt DTO
+    private TuitionPaymentReceiptResponseDTO mapToTuitionPaymentReceipt(
+            Payment payment) {
+
+        Student student = payment.getFee().getStudent();
+
+        return TuitionPaymentReceiptResponseDTO.builder()
+                .paymentId(payment.getPaymentId())
+                .receiptNumber(payment.getReceiptNumber())
+                .studentName(
+                        student.getUser().getFirstName() + " "
+                                + student.getUser().getLastName()
+                )
+                .registrationNumber(student.getRegistrationNumber())
+                .courseName(
+                        payment.getFee().getCourse() != null
+                                ? payment.getFee().getCourse().getCourseName()
+                                : null
+                )
+                .semesterName(
+                        payment.getFee().getSemester() != null
+                                ? payment.getFee().getSemester().getSemesterName()
+                                : null
+                )
+                .installmentNumber(
+                        payment.getInstallment() != null
+                                ? payment.getInstallment().getInstallmentNumber()
+                                : null
+                )
+                .amount(payment.getAmount())
+                .currency(payment.getOriginalCurrency())
+                .paymentDate(payment.getCompletedAt())
+                .paymentMethod(payment.getPaymentMethod())
+                .transactionId(payment.getTransactionId())
+                .gatewayTransactionId(payment.getGatewayTransactionId())
+                .status(payment.getStatus())
+                .build();
     }
 
     @Transactional(readOnly = true)
