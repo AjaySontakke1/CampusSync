@@ -14,6 +14,8 @@ import com.campussync.dto.response.ExaminationFormResponseDTO;
 import com.campussync.dto.response.ExaminationSessionResponseDTO;
 import com.campussync.dto.response.FeeConcessionResponseDTO;
 import com.campussync.dto.response.StudentFeeDetailsResponseDTO;
+import com.campussync.dto.response.TuitionPaymentDetailsResponseDTO;
+import com.campussync.dto.response.TuitionPaymentReceiptResponseDTO;
 import com.campussync.repository.UserRepository;
 import com.campussync.service.AuthorizationService;
 import com.campussync.service.ExamFeeCalculationService;
@@ -196,5 +198,49 @@ class StudentControllerTest {
         mockMvc.perform(get("/api/student/timetable")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/student/leave-requests")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/student/announcements")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(
+            username = "student@campussync.edu",
+            authorities = {"ROLE_STUDENT", "FEE_VIEW_OWN"}
+    )
+    void tuitionPaymentEndpoints_withPermission_returnOk() throws Exception {
+
+        when(studentService.getMyTuitionPaymentHistory(
+                "student@campussync.edu"))
+                .thenReturn(List.of(new TuitionPaymentDetailsResponseDTO()));
+
+        when(studentService.getMyTuitionPaymentDetails(
+                1L, "student@campussync.edu"))
+                .thenReturn(new TuitionPaymentDetailsResponseDTO());
+
+        when(studentService.getMyTuitionPaymentReceipt(
+                1L, "student@campussync.edu"))
+                .thenReturn(new TuitionPaymentReceiptResponseDTO());
+
+        mockMvc.perform(get("/api/student/tuition-payments"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/student/tuition-payments/1"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/student/tuition-payments/1/receipt"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(authorities = {"ROLE_STUDENT"})
+    void tuitionPaymentEndpoints_withoutPermission_returnForbidden()
+            throws Exception {
+
+        mockMvc.perform(get("/api/student/tuition-payments"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/student/tuition-payments/1"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/student/tuition-payments/1/receipt"))
+                .andExpect(status().isForbidden());
     }
 }
