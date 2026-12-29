@@ -564,6 +564,9 @@ public class AuthorizationSeedService {
                 new PermissionDefinition("FEE_CONCESSION_REQUEST",
                         "Request Fee Concession", "ACCOUNTS",
                         "Submit own fee concession request"),
+                new PermissionDefinition("FEE_PAYMENT_RECORD_OFFLINE",
+                        "Record Offline Fee Payment", "ACCOUNTS",
+                        "Record cash, bank transfer, UPI, or cheque fee payments"),
 
                 // Attendance Management
                 new PermissionDefinition("ATTENDANCE_UPDATE",
@@ -742,7 +745,8 @@ public class AuthorizationSeedService {
                 "FEE_CONCESSION_APPROVE",
                 "FEE_REPORT_VIEW",
                 "FEE_CONCESSION_RULE_VIEW",
-                "FEE_CONCESSION_RULE_MANAGE"
+                "FEE_CONCESSION_RULE_MANAGE",
+                "FEE_PAYMENT_RECORD_OFFLINE"
         ));
 
         // ACCOUNTS STAFF
@@ -751,7 +755,8 @@ public class AuthorizationSeedService {
                 "FEE_VIEW",
                 "PAYMENT_VIEW",
                 "FEE_REPORT_VIEW",
-                "FEE_CONCESSION_RULE_VIEW"
+                "FEE_CONCESSION_RULE_VIEW",
+                "FEE_PAYMENT_RECORD_OFFLINE"
         ));
 
         // EXAM OFFICER
