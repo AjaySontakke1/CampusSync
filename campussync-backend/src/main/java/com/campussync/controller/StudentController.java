@@ -135,21 +135,6 @@ public class StudentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @PostMapping("/installments/payments/{orderId}/capture")
-    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
-    public ResponseEntity<TuitionPaymentResponseDTO> captureTuitionPayment(
-            @PathVariable String orderId,
-            Authentication authentication) {
-
-        TuitionPaymentResponseDTO response =
-                tuitionPaymentService.captureInstallmentPayment(
-                        orderId,
-                        authentication.getName()
-                );
-
-        return ResponseEntity.ok(response);
-    }
-
     @GetMapping("/results")
     @PreAuthorize("hasAuthority('EXAM_RESULT_VIEW_OWN')")
     public ResponseEntity<List<ExamResultResponseDTO>> getMyExamResults(
