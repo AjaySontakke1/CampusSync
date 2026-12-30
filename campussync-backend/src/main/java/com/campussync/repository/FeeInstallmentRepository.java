@@ -29,6 +29,8 @@ public interface FeeInstallmentRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {
             "fee",
+            "fee.course",
+            "fee.semester",
             "fee.student",
             "fee.student.user",
             "fee.student.parent",
