@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -381,6 +383,161 @@ public class TuitionPaymentPersistenceService {
     }
 
     @Transactional
+    public Payment recordOfflinePayment(
+            Long installmentId,
+            String paymentMethod,
+            String transactionId,
+            String remarks,
+            String recordedByEmail) {
+
+        // 1. Validate payment method.
+        if (paymentMethod == null || paymentMethod.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Payment method is required"
+            );
+        }
+
+        String resolvedMethod = paymentMethod.trim()
+                .toUpperCase(Locale.ROOT);
+
+        if (!List.of(
+                "CASH",
+                "BANK_TRANSFER",
+                "UPI",
+                "CHEQUE"
+        ).contains(resolvedMethod)) {
+            throw new IllegalArgumentException(
+                    "Unsupported offline payment method"
+            );
+        }
+
+        // 2. Validate transaction reference for non-cash payments.
+        if (!"CASH".equals(resolvedMethod)
+                && (transactionId == null || transactionId.isBlank())) {
+            throw new IllegalArgumentException(
+                    "Transaction reference is required for "
+                            + resolvedMethod
+            );
+        }
+
+        String resolvedTransactionId =
+                transactionId == null || transactionId.isBlank()
+                        ? null
+                        : transactionId.trim();
+
+        // 3. Lock installment to prevent concurrent payments.
+        FeeInstallment installment = feeInstallmentRepository
+                .findByIdForUpdate(installmentId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Fee installment not found: " + installmentId
+                ));
+
+        Fee fee = installment.getFee();
+
+        // 4. Lock parent fee.
+        fee = feeRepository.findByIdForUpdate(fee.getFeeId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Fee not found"
+                ));
+
+        // 5. Check installment payment status.
+        if (installment.getStatus() == FeeInstallmentStatus.PAID
+                || paymentRepository.existsByInstallmentAndStatus(
+                        installment,
+                        PaymentStatus.SUCCESS)) {
+
+            throw new IllegalStateException(
+                    "This installment has already been paid"
+            );
+        }
+
+        if (installment.getPaidAmount() == null
+                || installment.getPaidAmount()
+                        .compareTo(BigDecimal.ZERO) != 0) {
+
+            throw new IllegalStateException(
+                    "Installment has an existing payment. "
+                            + "Please contact administration."
+            );
+        }
+
+        // 6. Validate payable amount.
+        BigDecimal payableAmount = installment.getRemainingAmount();
+
+        if (payableAmount == null
+                || payableAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalStateException(
+                    "No payable amount available"
+            );
+        }
+
+        if (installment.getAmount() == null
+                || installment.getAmount().compareTo(payableAmount) != 0) {
+            throw new IllegalStateException(
+                    "Installment balance is inconsistent"
+            );
+        }
+
+        // 7. Validate staff user.
+        User recordedBy = userRepository.findByEmail(recordedByEmail)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Staff user not found"
+                ));
+
+        // 8. Create successful offline payment.
+        Payment payment = Payment.builder()
+                .fee(fee)
+                .installment(installment)
+                .amount(payableAmount)
+                .transactionId(
+                        resolvedTransactionId != null
+                                ? resolvedTransactionId
+                                : generateTransactionReference()
+                )
+                .receiptNumber(generateOfflineReceiptNumber())
+                .gatewayName("OFFLINE")
+                .originalCurrency("INR")
+                .paymentMethod(resolvedMethod)
+                .status(PaymentStatus.SUCCESS)
+                .recordedBy(recordedBy)
+                .remarks(remarks == null ? null : remarks.trim())
+                .completedAt(LocalDateTime.now())
+                .build();
+
+        // 9. Update installment.
+        installment.setPaidAmount(payableAmount);
+        installment.setRemainingAmount(BigDecimal.ZERO);
+        installment.setStatus(FeeInstallmentStatus.PAID);
+
+        // 10. Update overall fee balance.
+        BigDecimal newPaidAmount = fee.getPaidAmount()
+                .add(payableAmount);
+
+        BigDecimal newRemainingAmount = fee.getTotalAmount()
+                .subtract(newPaidAmount);
+
+        if (newRemainingAmount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalStateException(
+                    "Payment exceeds the total fee amount"
+            );
+        }
+
+        fee.setPaidAmount(newPaidAmount);
+        fee.setRemainingAmount(newRemainingAmount);
+        fee.setStatus(
+                newRemainingAmount.compareTo(BigDecimal.ZERO) == 0
+                        ? FeeStatus.PAID
+                        : FeeStatus.PARTIALLY_PAID
+        );
+
+        // 11. Save all changes in the same transaction.
+        feeInstallmentRepository.save(installment);
+        feeRepository.save(fee);
+
+        return paymentRepository.saveAndFlush(payment);
+    }
+
+    @Transactional
     public Payment markPaymentFailed(
             Long paymentId,
             String failureReason) {
@@ -440,6 +597,15 @@ public class TuitionPaymentPersistenceService {
                 .replace("-", "")
                 .substring(0, 16)
                 .toUpperCase();
+    }
+
+    private String generateOfflineReceiptNumber() {
+        return "CS-OFFLINE-"
+                + UUID.randomUUID()
+                        .toString()
+                        .replace("-", "")
+                        .substring(0, 16)
+                        .toUpperCase(Locale.ROOT);
     }
 
     private String truncateFailureReason(String reason) {
