@@ -28,6 +28,7 @@ import com.campussync.service.HallTicketPdfService;
 import com.campussync.service.HallTicketService;
 import com.campussync.service.JwtService;
 import com.campussync.service.StudentService;
+import com.campussync.service.TuitionPaymentReceiptPdfService;
 import com.campussync.service.TuitionPaymentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -89,6 +90,9 @@ class StudentControllerTest {
 
     @MockitoBean
     private TuitionPaymentService tuitionPaymentService;
+
+    @MockitoBean
+    private TuitionPaymentReceiptPdfService tuitionPaymentReceiptPdfService;
 
     @MockitoBean
     private JwtService jwtService;

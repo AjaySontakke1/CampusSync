@@ -17,6 +17,7 @@ import com.campussync.repository.UserRepository;
 import com.campussync.service.AuthorizationService;
 import com.campussync.service.JwtService;
 import com.campussync.service.ParentService;
+import com.campussync.service.TuitionPaymentReceiptPdfService;
 import com.campussync.service.TuitionPaymentService;
 
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,9 @@ class ParentControllerTest {
 
     @MockitoBean
     private TuitionPaymentService tuitionPaymentService;
+
+    @MockitoBean
+    private TuitionPaymentReceiptPdfService tuitionPaymentReceiptPdfService;
 
     @MockitoBean
     private JwtService jwtService;

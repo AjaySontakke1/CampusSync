@@ -15,7 +15,10 @@ import com.campussync.dto.LectureNoteResponseDTO;
 import com.campussync.dto.StudentResponseDTO;
 import com.campussync.dto.TimetableResponseDTO;
 import com.campussync.service.ParentService;
+import com.campussync.service.TuitionPaymentReceiptPdfService;
 import com.campussync.service.TuitionPaymentService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -33,12 +36,15 @@ public class ParentController {
 
     private final ParentService parentService;
     private final TuitionPaymentService tuitionPaymentService;
+    private final TuitionPaymentReceiptPdfService tuitionPaymentReceiptPdfService;
 
     public ParentController(
             ParentService parentService,
-            TuitionPaymentService tuitionPaymentService) {
+            TuitionPaymentService tuitionPaymentService,
+            TuitionPaymentReceiptPdfService tuitionPaymentReceiptPdfService) {
         this.parentService = parentService;
         this.tuitionPaymentService = tuitionPaymentService;
+        this.tuitionPaymentReceiptPdfService = tuitionPaymentReceiptPdfService;
     }
 
     @GetMapping("/students")
@@ -219,5 +225,34 @@ public class ParentController {
                         authentication.getName(), studentId, paymentId
                 )
         );
+    }
+
+    @GetMapping(
+            "/students/{studentId}/tuition-payments/{paymentId}/receipt/download"
+    )
+    @PreAuthorize("hasAuthority('CHILD_FEE_VIEW')")
+    public ResponseEntity<byte[]> downloadChildTuitionPaymentReceipt(
+            @PathVariable Long studentId,
+            @PathVariable Long paymentId,
+            Authentication authentication) {
+
+        TuitionPaymentReceiptResponseDTO receipt =
+                parentService.getChildTuitionPaymentReceipt(
+                        authentication.getName(),
+                        studentId,
+                        paymentId
+                );
+
+        byte[] pdf =
+                tuitionPaymentReceiptPdfService.generateReceiptPdf(receipt);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=Tuition-Receipt-"
+                                + receipt.getReceiptNumber() + ".pdf"
+                )
+                .body(pdf);
     }
 }

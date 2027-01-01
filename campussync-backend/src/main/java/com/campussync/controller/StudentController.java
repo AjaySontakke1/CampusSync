@@ -39,6 +39,7 @@ import com.campussync.service.FeeConcessionService;
 import com.campussync.service.HallTicketPdfService;
 import com.campussync.service.HallTicketService;
 import com.campussync.service.StudentService;
+import com.campussync.service.TuitionPaymentReceiptPdfService;
 import com.campussync.service.TuitionPaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -70,6 +71,7 @@ public class StudentController {
     private final ExamFeeCalculationService examFeeCalculationService;
     private final ExamPaymentService examPaymentService;
     private final TuitionPaymentService tuitionPaymentService;
+    private final TuitionPaymentReceiptPdfService tuitionPaymentReceiptPdfService;
 
     public StudentController(
             StudentService studentService,
@@ -81,7 +83,8 @@ public class StudentController {
             HallTicketPdfService hallTicketPdfService,
             ExamFeeCalculationService examFeeCalculationService,
             ExamPaymentService examPaymentService,
-            TuitionPaymentService tuitionPaymentService) {
+            TuitionPaymentService tuitionPaymentService,
+            TuitionPaymentReceiptPdfService tuitionPaymentReceiptPdfService) {
         this.studentService = studentService;
         this.feeConcessionService = feeConcessionService;
         this.examinationFormService = examinationFormService;
@@ -92,6 +95,7 @@ public class StudentController {
         this.examFeeCalculationService = examFeeCalculationService;
         this.examPaymentService = examPaymentService;
         this.tuitionPaymentService = tuitionPaymentService;
+        this.tuitionPaymentReceiptPdfService = tuitionPaymentReceiptPdfService;
     }
 
     @GetMapping("/profile")
@@ -490,5 +494,30 @@ public class StudentController {
                         paymentId, authentication.getName()
                 )
         );
+    }
+
+    @GetMapping("/tuition-payments/{paymentId}/receipt/download")
+    @PreAuthorize("hasAuthority('FEE_VIEW_OWN')")
+    public ResponseEntity<byte[]> downloadMyTuitionPaymentReceipt(
+            @PathVariable Long paymentId,
+            Authentication authentication) {
+
+        TuitionPaymentReceiptResponseDTO receipt =
+                studentService.getMyTuitionPaymentReceipt(
+                        paymentId,
+                        authentication.getName()
+                );
+
+        byte[] pdf =
+                tuitionPaymentReceiptPdfService.generateReceiptPdf(receipt);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=Tuition-Receipt-"
+                                + receipt.getReceiptNumber() + ".pdf"
+                )
+                .body(pdf);
     }
 }
