@@ -9,6 +9,7 @@ import com.campussync.service.AuthorizationService;
 import com.campussync.service.FeeConcessionService;
 import com.campussync.service.JwtService;
 import com.campussync.service.TuitionPaymentPersistenceService;
+import com.campussync.service.TuitionPaymentReceiptPdfService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,9 @@ class AdminFeeControllerTest {
 
     @MockitoBean
     private TuitionPaymentPersistenceService tuitionPaymentPersistenceService;
+
+    @MockitoBean
+    private TuitionPaymentReceiptPdfService tuitionPaymentReceiptPdfService;
 
     @MockitoBean
     private JwtService jwtService;
