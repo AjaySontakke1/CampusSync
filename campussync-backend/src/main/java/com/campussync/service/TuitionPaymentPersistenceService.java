@@ -478,6 +478,22 @@ public class TuitionPaymentPersistenceService {
             );
         }
 
+        // Prevent offline payment while an online payment is pending.
+        Payment pendingPayment = paymentRepository
+                .findFirstByInstallmentAndStatusOrderByPaymentDateDesc(
+                        installment,
+                        PaymentStatus.PENDING
+                )
+                .orElse(null);
+
+        if (pendingPayment != null) {
+            throw new IllegalStateException(
+                    "A pending online payment exists for this installment. "
+                            + "Resolve the online payment before recording "
+                            + "an offline payment."
+            );
+        }
+
         // 6. Validate payable amount.
         BigDecimal payableAmount = installment.getRemainingAmount();
 
