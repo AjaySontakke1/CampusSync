@@ -382,6 +382,23 @@ public class TuitionPaymentPersistenceService {
         return paymentRepository.save(payment);
     }
 
+    @Transactional(readOnly = true)
+    public Payment getSuccessfulPaymentForAdmin(Long paymentId) {
+
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment not found: " + paymentId
+                ));
+
+        if (payment.getStatus() != PaymentStatus.SUCCESS) {
+            throw new IllegalStateException(
+                    "Receipt is available only for successful payments"
+            );
+        }
+
+        return payment;
+    }
+
     @Transactional
     public Payment recordOfflinePayment(
             Long installmentId,
